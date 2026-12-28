@@ -14,7 +14,11 @@ import {
   buildPlayerSummaryEmbed,
   buildPublicMessage,
 } from '../../src/modules/balancer/views/balance-list.view';
-import { buildBalanceResultEmbed } from '../../src/modules/balancer/views/balance-teams.view';
+import {
+  buildBalanceResultEmbed,
+  buildTeamsMessages,
+} from '../../src/modules/balancer/views/balance-teams.view';
+import { DEFAULT_SESSION_SETTINGS } from '../../src/modules/balancer/session-settings';
 import { truncate } from '../../src/modules/balancer/views/text';
 import { replyWithError } from '../../src/modules/discord/interaction-error';
 
@@ -30,7 +34,9 @@ const pool = (size: number, username = 'player'): BalancerPlayerInput[] =>
 const describeList = (
   players: BalancerPlayerInput[],
   rankDisplay: RankDisplay = 'number',
-) => buildListEmbed(players, rankDisplay).toJSON().description!;
+) =>
+  buildListEmbed(players, { ...DEFAULT_SESSION_SETTINGS, rankDisplay }).toJSON()
+    .description!;
 const tableRows = (description: string) =>
   description.split('```')[1].trim().split('\n');
 
@@ -146,7 +152,7 @@ describe('Discord limits', () => {
 
   it('offers the full list only when players are hidden', () => {
     const labels = (size: number) =>
-      buildPublicMessage(pool(size), 'number')
+      buildPublicMessage(pool(size), DEFAULT_SESSION_SETTINGS)
         .components[0].toJSON()
         .components.map((button: any) => button.label);
     assert.ok(!labels(20).includes('Show full list'));
@@ -199,5 +205,58 @@ describe('replyWithError', () => {
     assert.deepEqual(await run({ deferred: true }), ['followUp']);
     assert.deepEqual(await run({ replied: true }), ['followUp']);
     assert.deepEqual(await run({ isRepliable: () => false }), []);
+  });
+});
+
+describe('public list with details', () => {
+  it('fits the embed limit with long names and many priorities', () => {
+    const players = Array.from({ length: 200 }, (_, i) => ({
+      discordId: `${i}`,
+      username: `*_${i}_`.padEnd(32, '_*'),
+      tank: 1000,
+      damage: 1000,
+      support: 1000,
+    }));
+    const { embeds } = buildPublicMessage(players, DEFAULT_SESSION_SETTINGS, {
+      analysis: { status: 'pending' },
+      priorities: Object.fromEntries(
+        players.map(({ discordId }) => [discordId, 12]),
+      ),
+    });
+    const text = embeds[0].toJSON().description!;
+
+    assert.ok(text.length <= 4096, `${text.length}`);
+    assert.match(text, /more player\(s\)/);
+    assert.match(text, /⏫ Play first: .* and 190 more$/);
+  });
+});
+
+describe('published teams', () => {
+  it('shows every player, in several messages when needed', () => {
+    const players = Array.from({ length: 203 }, (_, i) => ({
+      discordId: `${i}`,
+      username: `_${i}_`.padEnd(32, '_*'),
+      tank: 1000,
+      damage: 1000,
+      support: 1000,
+    }));
+    const result = new BalancerService().balanceTeams(players, {
+      algorithm: 'greedy',
+    });
+    const embeds = buildTeamsMessages(result, 'number').flatMap((message) =>
+      message.embeds.map((embed) => embed.toJSON()),
+    );
+    const fields = embeds.flatMap((embed) => embed.fields ?? []);
+
+    assert.ok(embeds.length > 1);
+    for (const embed of embeds) {
+      const length =
+        embed.title!.length +
+        embed.fields!.reduce((n, f) => n + f.name.length + f.value.length, 0);
+      assert.ok(length <= 6000 && embed.fields!.length <= 25);
+    }
+    assert.equal(fields.length, 41);
+    const text = fields.map(({ value }) => value).join('\n');
+    for (let i = 0; i < 203; i++) assert.ok(text.includes(`\\_${i}\\_`));
   });
 });

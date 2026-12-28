@@ -21,7 +21,7 @@ import {
   withBench,
   type BalancingProblem,
 } from '../../src/modules/balancer/core/problem';
-import { canonicalKey } from '../../src/modules/balancer/core/variant-collector';
+import { teamsKey } from '../../src/modules/balancer/core/variant-collector';
 import { balancerListSchema } from '../../src/modules/balancer/dto/balancer-input.schema';
 import {
   assertValidResult,
@@ -360,14 +360,14 @@ describe('the bench in evaluation and keys', () => {
     );
   });
 
-  it('canonicalKey ignores the order of the bench but not who is on it', () => {
+  it('teamsKey ignores the order of the bench but not who is on it', () => {
     assert.equal(
-      canonicalKey(problem, [0, 1, 2, 3, 4, 5]),
-      canonicalKey(problem, [0, 1, 2, 3, 5, 4]),
+      teamsKey(problem, [0, 1, 2, 3, 4, 5]),
+      teamsKey(problem, [0, 1, 2, 3, 5, 4]),
     );
     assert.notEqual(
-      canonicalKey(problem, [0, 1, 2, 3, 4, 5]),
-      canonicalKey(problem, [0, 1, 4, 5, 2, 3]),
+      teamsKey(problem, [0, 1, 2, 3, 4, 5]),
+      teamsKey(problem, [0, 1, 4, 5, 2, 3]),
     );
   });
 });
@@ -409,25 +409,17 @@ function scoreOf(problem: BalancingProblem, perm: number[]): number {
   );
 }
 
+/** Who plays with whom, whatever the roles; the bench is whoever is missing. */
 function keyOf(problem: BalancingProblem, perm: number[]): string {
-  const teams = problem.teamSlots
+  return problem.teamSlots
     .map((slotIndices) =>
-      ROLES.map((role) =>
-        slotIndices
-          .filter((s) => problem.slots[s].role === role)
-          .map((s) => problem.players[perm[s]].discordId)
-          .sort()
-          .join(','),
-      ).join('|'),
+      slotIndices
+        .map((s) => problem.players[perm[s]].discordId)
+        .sort()
+        .join(','),
     )
     .sort()
     .join('/');
-  const bench = perm
-    .slice(problem.slots.length)
-    .map((i) => problem.players[i].discordId)
-    .sort()
-    .join(',');
-  return bench ? `${teams}#${bench}` : teams;
 }
 
 type Oracle = { best: number; within: Map<string, number> };
@@ -641,9 +633,7 @@ describe('who sits out: the same people should not always miss out', () => {
       0,
     );
     assert.ok(variants.length > 1);
-    const keys = new Set(
-      variants.map((variant) => canonicalKey(problem, variant)),
-    );
+    const keys = new Set(variants.map((variant) => teamsKey(problem, variant)));
     assert.equal(keys.size, variants.length);
     const benches = new Set(
       variants.map((variant) => variant[problem.slots.length]),

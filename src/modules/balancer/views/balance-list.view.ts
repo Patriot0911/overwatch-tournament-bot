@@ -26,16 +26,20 @@ import {
   FULL_LIST_PAGE_BUTTON_ID,
   JOIN_BUTTON_ID,
   LEAVE_BUTTON_ID,
-  RANK_DISPLAY_BUTTON_ID,
   REMOVE_PLAYER_BUTTON_ID,
   ROLE_DISPLAY,
   ROLES,
   SELECT_OPTION_TEXT_LIMIT,
+  SETTINGS_BUTTON_ID,
   type RankDisplay,
 } from '../balancer.constants';
 import type { BalancerPlayerInput } from '../dto/balancer-input.schema';
 import { encodePlayerRef } from '../player-ref';
 import { formatRankInput, formatRankValue } from '../rank-parser';
+import type { AnalysisState } from '../interfaces/analysis-state.interface';
+import type { SessionSettings } from '../session-settings';
+import { formatAvailability, formatPriorities } from './availability';
+import { formatComposition } from './composition';
 import { buildPagerRow, clampPage } from './pager.view';
 import { buildPlayerTable } from './player-table';
 import { truncate } from './text';
@@ -44,38 +48,48 @@ const MAX_TITLE_NAME_LENGTH = 100;
 
 const FULL_LIST_PAGE_SIZE = 50;
 
+/** Facts about the list that only the public message shows. */
+export interface PublicListDetails {
+  analysis: AnalysisState;
+  priorities: Record<string, number>;
+}
+
 export function buildListEmbed(
   players: BalancerPlayerInput[],
-  rankDisplay: RankDisplay,
+  settings: SessionSettings,
+  details?: PublicListDetails,
 ): EmbedBuilder {
   return baseEmbed()
     .setTitle('⚖️ Balance list')
     .setDescription(
-      buildListDescription(players, rankDisplay, 'Press **Join** to sign up.')
-        .text,
+      buildListDescription(players, settings, {
+        details,
+        emptyHint: 'Press **Join** to sign up.',
+      }).text,
     );
 }
 
 export function buildPublicMessage(
   players: BalancerPlayerInput[],
-  rankDisplay: RankDisplay,
+  settings: SessionSettings,
+  details?: PublicListDetails,
 ) {
-  const { hidden } = buildListDescription(players, rankDisplay);
+  const { hidden } = buildListDescription(players, settings, { details });
   return {
-    embeds: [buildListEmbed(players, rankDisplay)],
+    embeds: [buildListEmbed(players, settings, details)],
     components: [buildPublicButtonsRow(hidden > 0)],
   };
 }
 
 export function buildClosedMessage(
   players: BalancerPlayerInput[],
-  rankDisplay: RankDisplay,
+  settings: SessionSettings,
 ) {
   return {
     embeds: [
       baseEmbed()
         .setTitle('⚖️ Balance list · session ended')
-        .setDescription(buildListDescription(players, rankDisplay).text),
+        .setDescription(buildListDescription(players, settings).text),
     ],
     components: [],
   };
@@ -83,17 +97,17 @@ export function buildClosedMessage(
 
 export function buildManagerMessage(
   players: BalancerPlayerInput[],
-  rankDisplay: RankDisplay,
+  settings: SessionSettings,
 ) {
   return {
-    embeds: [buildListEmbed(players, rankDisplay)],
-    components: [buildManagerButtonsRow(players, rankDisplay)],
+    embeds: [buildListEmbed(players, settings)],
+    components: [buildManagerButtonsRow(players)],
   };
 }
 
 export function buildFullListMessage(
   players: BalancerPlayerInput[],
-  rankDisplay: RankDisplay,
+  settings: SessionSettings,
   requestedPage: number,
 ) {
   const totalPages = Math.max(
@@ -104,7 +118,11 @@ export function buildFullListMessage(
   const start = page * FULL_LIST_PAGE_SIZE;
   const { table } = buildPlayerTable(
     players.slice(start, start + FULL_LIST_PAGE_SIZE),
-    { rankDisplay, limit: EMBED_DESCRIPTION_LIMIT, firstNumber: start + 1 },
+    {
+      rankDisplay: settings.rankDisplay,
+      limit: EMBED_DESCRIPTION_LIMIT,
+      firstNumber: start + 1,
+    },
   );
 
   return {
@@ -148,7 +166,6 @@ function buildPublicButtonsRow(
 
 function buildManagerButtonsRow(
   players: BalancerPlayerInput[],
-  rankDisplay: RankDisplay,
 ): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
@@ -166,10 +183,9 @@ function buildManagerButtonsRow(
       .setStyle(ButtonStyle.Primary)
       .setDisabled(players.length < 2),
     new ButtonBuilder()
-      .setCustomId(
-        `${RANK_DISPLAY_BUTTON_ID}:${rankDisplay === 'number' ? 'name' : 'number'}`,
-      )
-      .setLabel(rankDisplay === 'number' ? 'Show rank names' : 'Show numbers')
+      .setCustomId(`${SETTINGS_BUTTON_ID}:open`)
+      .setLabel('Settings')
+      .setEmoji('⚙️')
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(`${DEV_BUTTON_ID}:open`)
@@ -325,16 +341,19 @@ function buildListSummary(players: BalancerPlayerInput[]): string {
     return `${emoji} **${capable.length}**`;
   }).join(' · ');
 
-  return `👥 **${count}** player${count === 1 ? '' : 's'} · ${roleCounts}`;
+  return `👥 **${count}** player${count === 1 ? '' : 's'} · can play ${roleCounts}`;
 }
 
 // Players that do not fit into the embed are still in the list, only hidden.
 function buildListDescription(
   players: BalancerPlayerInput[],
-  rankDisplay: RankDisplay,
-  emptyHint = '',
+  settings: SessionSettings,
+  {
+    details,
+    emptyHint = '',
+  }: { details?: PublicListDetails; emptyHint?: string } = {},
 ): { text: string; hidden: number } {
-  const summary = buildListSummary(players);
+  const summary = `${buildListSummary(players)}\n${formatComposition(settings.composition)}`;
   if (players.length === 0) {
     return {
       text: `${summary}\n\n*${emptyHint ? `No players yet. ${emptyHint}` : 'No players.'}*`,
@@ -342,13 +361,27 @@ function buildListDescription(
     };
   }
 
+  const footer = details
+    ? [
+        ...formatAvailability(details.analysis, settings),
+        formatPriorities(players, details.priorities),
+      ]
+        .filter((line) => line !== undefined)
+        .map((line) => `\n${line}`)
+        .join('')
+    : '';
+
   const moreNoteReserve = 60;
   const { table, shown } = buildPlayerTable(players, {
-    rankDisplay,
-    limit: EMBED_DESCRIPTION_LIMIT - summary.length - moreNoteReserve,
+    rankDisplay: settings.rankDisplay,
+    limit:
+      EMBED_DESCRIPTION_LIMIT -
+      summary.length -
+      footer.length -
+      moreNoteReserve,
   });
   const hidden = players.length - shown;
   const note = hidden > 0 ? `\n*…and ${hidden} more player(s)*` : '';
 
-  return { text: `${summary}\n${table}${note}`, hidden };
+  return { text: `${summary}\n${table}${note}${footer}`, hidden };
 }

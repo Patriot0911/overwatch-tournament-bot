@@ -1,6 +1,32 @@
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_RANK_DISPLAY, type RankDisplay } from './balancer.constants';
+import type { Message } from 'discord.js';
+import { ROLES } from './balancer.constants';
 import type { BalancerPlayerInput } from './dto/balancer-input.schema';
+import type { BalancedTeams } from './interfaces/balanced-teams.interface';
+import {
+  DEFAULT_SESSION_SETTINGS,
+  type SessionSettings,
+} from './session-settings';
+
+/** A confirmed game, kept so that it can be undone. */
+export interface ConfirmedGame {
+  /** The panel it was confirmed in. */
+  panelMessageId: string;
+  result: BalancedTeams;
+  /** The public messages that show the teams. */
+  posts: Pick<Message, 'edit'>[];
+}
+
+interface Session {
+  players: BalancerPlayerInput[];
+  ownerId: string;
+  settings: SessionSettings;
+  /** Games in a row each player has sat out, by Discord id; missing means 0. */
+  priorities: Map<string, number>;
+  /** The unconfirmed result shown in each panel, by the panel's message id. */
+  proposals: Map<string, BalancedTeams>;
+  lastGame?: ConfirmedGame & { prioritiesBefore: Map<string, number> };
+}
 
 /**
  * Lists are keyed by the id of the public balancer message. Ephemeral messages
@@ -8,9 +34,7 @@ import type { BalancerPlayerInput } from './dto/balancer-input.schema';
  */
 @Injectable()
 export class BalanceListSessionStore {
-  private readonly sessions = new Map<string, BalancerPlayerInput[]>();
-  private readonly owners = new Map<string, string>();
-  private readonly rankDisplays = new Map<string, RankDisplay>();
+  private readonly sessions = new Map<string, Session>();
   private readonly linkedMessages = new Map<string, string>();
 
   resolve(messageId: string): string {
@@ -22,18 +46,22 @@ export class BalanceListSessionStore {
     this.linkedMessages.set(linkedMessageId, this.resolve(messageId));
   }
 
-  getRankDisplay(messageId: string): RankDisplay {
-    return (
-      this.rankDisplays.get(this.resolve(messageId)) ?? DEFAULT_RANK_DISPLAY
-    );
+  getSettings(messageId: string): SessionSettings {
+    return this.find(messageId)?.settings ?? DEFAULT_SESSION_SETTINGS;
   }
 
-  setRankDisplay(messageId: string, display: RankDisplay): void {
-    this.rankDisplays.set(this.resolve(messageId), display);
+  updateSettings(
+    messageId: string,
+    changes: Partial<SessionSettings>,
+  ): SessionSettings {
+    const updated = { ...this.getSettings(messageId), ...changes };
+    const session = this.find(messageId);
+    if (session) session.settings = updated;
+    return updated;
   }
 
   get(messageId: string): BalancerPlayerInput[] | undefined {
-    return this.sessions.get(this.resolve(messageId));
+    return this.find(messageId)?.players;
   }
 
   /** `ownerId` is the Discord id of the user who set the balancer up. */
@@ -42,45 +70,44 @@ export class BalanceListSessionStore {
     players: BalancerPlayerInput[],
     ownerId: string,
   ): void {
-    this.sessions.set(sessionId, players);
-    this.owners.set(sessionId, ownerId);
+    this.sessions.set(sessionId, {
+      players,
+      ownerId,
+      settings: DEFAULT_SESSION_SETTINGS,
+      priorities: new Map(),
+      proposals: new Map(),
+    });
   }
 
   isOwner(messageId: string, userId: string): boolean {
-    return this.owners.get(this.resolve(messageId)) === userId;
+    return this.getOwner(messageId) === userId;
   }
 
   getOwner(messageId: string): string | undefined {
-    return this.owners.get(this.resolve(messageId));
+    return this.find(messageId)?.ownerId;
   }
 
   /** False when the session no longer exists. */
   setOwner(messageId: string, ownerId: string): boolean {
-    const sessionId = this.resolve(messageId);
-    if (!this.sessions.has(sessionId)) return false;
+    const session = this.find(messageId);
+    if (!session) return false;
 
-    this.owners.set(sessionId, ownerId);
+    session.ownerId = ownerId;
     return true;
   }
 
   /**
    * Re-keys a session to another public message (when the balancer is posted
-   * again), keeping its list, settings and every linked message.
+   * again), keeping everything it holds and every linked message.
    * False when the session no longer exists.
    */
   moveSession(messageId: string, newSessionId: string): boolean {
     const sessionId = this.resolve(messageId);
-    const players = this.sessions.get(sessionId);
-    const ownerId = this.owners.get(sessionId);
-    if (!players || ownerId === undefined) return false;
-
-    const rankDisplay = this.getRankDisplay(sessionId);
+    const session = this.sessions.get(sessionId);
+    if (!session) return false;
 
     this.sessions.delete(sessionId);
-    this.owners.delete(sessionId);
-    this.rankDisplays.delete(sessionId);
-    this.set(newSessionId, players, ownerId);
-    this.setRankDisplay(newSessionId, rankDisplay);
+    this.sessions.set(newSessionId, session);
 
     for (const [linkedMessageId, linkedId] of this.linkedMessages) {
       if (linkedId === sessionId) {
@@ -95,26 +122,29 @@ export class BalanceListSessionStore {
     messageId: string,
     players: BalancerPlayerInput[],
   ): BalancerPlayerInput[] | undefined {
-    const sessionId = this.resolve(messageId);
-    if (!this.sessions.has(sessionId)) return undefined;
+    const session = this.find(messageId);
+    if (!session) return undefined;
 
-    this.sessions.set(sessionId, players);
+    session.players = players;
+    for (const discordId of session.priorities.keys()) {
+      if (this.indexOf(players, discordId) === -1) {
+        session.priorities.delete(discordId);
+      }
+    }
     return players;
   }
 
-  /** Ends the session: forgets its list, settings and linked messages. */
+  /** Ends the session: forgets everything about it. */
   remove(messageId: string): BalancerPlayerInput[] | undefined {
     const sessionId = this.resolve(messageId);
-    const players = this.sessions.get(sessionId);
-    if (!players) return undefined;
+    const session = this.sessions.get(sessionId);
+    if (!session) return undefined;
 
     this.sessions.delete(sessionId);
-    this.owners.delete(sessionId);
-    this.rankDisplays.delete(sessionId);
     for (const [linkedMessageId, linkedId] of this.linkedMessages) {
       if (linkedId === sessionId) this.linkedMessages.delete(linkedMessageId);
     }
-    return players;
+    return session.players;
   }
 
   getPlayer(
@@ -150,16 +180,90 @@ export class BalanceListSessionStore {
     return players;
   }
 
+  /** Also drops the player's priority. */
   removePlayer(
     messageId: string,
     discordId: string,
   ): BalancerPlayerInput[] | undefined {
-    const players = this.get(messageId);
-    const index = this.indexOf(players, discordId);
-    if (!players || index === -1) return undefined;
+    const session = this.find(messageId);
+    const index = this.indexOf(session?.players, discordId);
+    if (!session || index === -1) return undefined;
 
-    players.splice(index, 1);
-    return players;
+    session.players.splice(index, 1);
+    session.priorities.delete(discordId);
+    return session.players;
+  }
+
+  /** By Discord id, only players with a priority above 0. */
+  getPriorities(messageId: string): Record<string, number> {
+    return Object.fromEntries(this.find(messageId)?.priorities ?? []);
+  }
+
+  /** Remembers the result shown in a panel, replacing its previous one. */
+  setProposal(panelMessageId: string, result: BalancedTeams): void {
+    this.find(panelMessageId)?.proposals.set(panelMessageId, result);
+  }
+
+  /** Undefined when the panel shows nothing that can still be confirmed. */
+  getProposal(panelMessageId: string): BalancedTeams | undefined {
+    return this.find(panelMessageId)?.proposals.get(panelMessageId);
+  }
+
+  /**
+   * Counts the teams as a played game: players on the bench gain one priority
+   * point, the ones who play start from 0 again. A benched player without any
+   * role of the composition could not have played and gains nothing. Every
+   * unconfirmed result of the session becomes outdated.
+   */
+  recordGame(game: ConfirmedGame): void {
+    const session = this.find(game.panelMessageId);
+    if (!session) return;
+
+    const { players, priorities, settings } = session;
+    session.lastGame = { ...game, prioritiesBefore: new Map(priorities) };
+
+    const { teams, bench } = game.result;
+    for (const { player } of teams.flatMap((team) => team.slots)) {
+      priorities.delete(player.discordId);
+    }
+    for (const { discordId } of bench) {
+      const player = players.find((other) => other.discordId === discordId);
+      const canPlay = ROLES.some(
+        (role) =>
+          settings.composition[role] > 0 && player?.[role] !== undefined,
+      );
+      if (canPlay) {
+        priorities.set(discordId, (priorities.get(discordId) ?? 0) + 1);
+      }
+    }
+    session.proposals.clear();
+  }
+
+  getLastGame(messageId: string): ConfirmedGame | undefined {
+    return this.find(messageId)?.lastGame;
+  }
+
+  /**
+   * Forgets the last confirmed game and brings back the priorities from before
+   * it. Only one game can be undone. Undefined when there is none.
+   */
+  undoLastGame(messageId: string): ConfirmedGame | undefined {
+    const session = this.find(messageId);
+    const game = session?.lastGame;
+    if (!session || !game) return undefined;
+
+    session.priorities = new Map(
+      [...game.prioritiesBefore].filter(
+        ([discordId]) => this.indexOf(session.players, discordId) !== -1,
+      ),
+    );
+    session.lastGame = undefined;
+    session.proposals.clear();
+    return game;
+  }
+
+  private find(messageId: string): Session | undefined {
+    return this.sessions.get(this.resolve(messageId));
   }
 
   private indexOf(

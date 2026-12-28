@@ -14,7 +14,6 @@ import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { ModalSubmit } from '../../discord/decorators/modal.decorator';
 import { SelectMenu } from '../../discord/decorators/select-menu.decorator';
 import { BalanceListSessionStore } from '../balance-list-session.store';
-import { closePublicList, refreshPublicList } from '../balance-list.publisher';
 import {
   APPLY_JSON_BUTTON_ID,
   APPLY_JSON_INPUT_ID,
@@ -32,14 +31,14 @@ import {
 } from '../balancer.constants';
 import {
   balancerListSchema,
-  type BalancerPlayerInput,
   stringifyPlayers,
   tryParseJson,
 } from '../dto/balancer-input.schema';
 import { ManagerAccessService } from '../manager-access.service';
+import { PublicListService } from '../public-list.service';
 import {
+  buildClosedMessage,
   buildManagerMessage,
-  buildPublicMessage,
 } from '../views/balance-list.view';
 import {
   buildDevPanelEmbed,
@@ -64,6 +63,7 @@ export class DevActionsCommand {
   constructor(
     private readonly sessionStore: BalanceListSessionStore,
     private readonly access: ManagerAccessService,
+    private readonly publicList: PublicListService,
     private readonly issueReport: IssueReportCommand,
   ) {}
 
@@ -128,7 +128,7 @@ export class DevActionsCommand {
     if (!players) return;
 
     const oldMessageId = this.sessionStore.resolve(interaction.message.id);
-    const newMessage = await this.postBalancer(interaction, players);
+    const newMessage = await this.postBalancer(interaction);
     if (!newMessage) {
       await interaction.reply({
         content:
@@ -139,6 +139,11 @@ export class DevActionsCommand {
     }
 
     this.sessionStore.moveSession(oldMessageId, newMessage.id);
+    this.publicList.track(newMessage);
+    const closing = this.publicList.close(oldMessageId, {
+      embeds: [buildMovedEmbed(newMessage.url)],
+      components: [],
+    });
 
     await interaction.update(
       this.devPanel(interaction.message.id, players.length),
@@ -148,17 +153,7 @@ export class DevActionsCommand {
       ephemeral: true,
     });
 
-    try {
-      await interaction.channel?.messages.edit(oldMessageId, {
-        embeds: [buildMovedEmbed(newMessage.url)],
-        components: [],
-      });
-    } catch (error) {
-      // The old message may have been deleted already; nothing left to close.
-      this.logger.warn(
-        `Could not close the old balancer message ${oldMessageId}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
+    await closing;
   }
 
   @ButtonClick(COPY_JSON_BUTTON_ID)
@@ -252,19 +247,14 @@ export class DevActionsCommand {
     await interaction.update(
       buildManagerMessage(
         players,
-        this.sessionStore.getRankDisplay(interaction.message.id),
+        this.sessionStore.getSettings(interaction.message.id),
       ),
     );
     await interaction.followUp({
       content: `Applied ${players.length} player(s).`,
       ephemeral: true,
     });
-    await refreshPublicList(
-      interaction,
-      this.sessionStore.resolve(interaction.message.id),
-      players,
-      this.sessionStore.getRankDisplay(interaction.message.id),
-    );
+    this.publicList.changed(interaction.message.id);
   }
 
   @ButtonClick(END_SESSION_BUTTON_ID)
@@ -284,14 +274,17 @@ export class DevActionsCommand {
     if (!players) return;
 
     const sessionId = this.sessionStore.resolve(interaction.message.id);
-    const rankDisplay = this.sessionStore.getRankDisplay(sessionId);
+    const settings = this.sessionStore.getSettings(sessionId);
     this.sessionStore.remove(sessionId);
 
     await interaction.update({
       embeds: [buildSessionEndedEmbed()],
       components: [],
     });
-    await closePublicList(interaction, sessionId, players, rankDisplay);
+    await this.publicList.close(
+      sessionId,
+      buildClosedMessage(players, settings),
+    );
   }
 
   private devPanel(messageId: string, playerCount: number) {
@@ -305,18 +298,13 @@ export class DevActionsCommand {
 
   private async postBalancer(
     interaction: ButtonInteraction,
-    players: BalancerPlayerInput[],
   ): Promise<Message | undefined> {
     try {
       const channel = interaction.channel;
-      if (!channel?.isSendable()) return undefined;
+      const message = this.publicList.render(interaction.message.id);
+      if (!channel?.isSendable() || !message) return undefined;
 
-      return await channel.send(
-        buildPublicMessage(
-          players,
-          this.sessionStore.getRankDisplay(interaction.message.id),
-        ),
-      );
+      return await channel.send(message);
     } catch (error) {
       this.logger.warn(
         `Could not post the balancer again: ${error instanceof Error ? error.message : String(error)}`,

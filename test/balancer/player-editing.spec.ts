@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
-import { BalanceListSessionStore } from '../../src/modules/balancer/balance-list-session.store';
-import { EditBalanceListCommand } from '../../src/modules/balancer/commands/edit-balance-list.command';
-import { IssueReportCommand } from '../../src/modules/balancer/commands/issue-report.command';
-import { PublicBalancerCommand } from '../../src/modules/balancer/commands/public-balancer.command';
-import { ManagerAccessService } from '../../src/modules/balancer/manager-access.service';
+import type { BalanceListSessionStore } from '../../src/modules/balancer/balance-list-session.store';
+import type { EditBalanceListCommand } from '../../src/modules/balancer/commands/edit-balance-list.command';
+import type { PublicBalancerCommand } from '../../src/modules/balancer/commands/public-balancer.command';
 import type { BalancerPlayerInput } from '../../src/modules/balancer/dto/balancer-input.schema';
+import { createPanel } from './helpers/panel';
 
 const PUBLIC_ID = 'public-message';
 const PANEL_ID = 'panel-message';
@@ -25,7 +24,7 @@ function fakeInteraction(messageId: string, extra: object = {}) {
   const interaction: any = {
     message: { id: messageId },
     user: { id: 'manager', username: 'manager' },
-    channel: { messages: { edit: () => Promise.resolve() } },
+    deferUpdate: () => Promise.resolve(),
     isStringSelectMenu: () => true,
     isFromMessage: () => true,
     update: (payload: any) => Promise.resolve(void (sent.update = payload)),
@@ -101,10 +100,9 @@ describe('editing players from the manager panel', () => {
   };
 
   beforeEach(() => {
-    store = new BalanceListSessionStore();
-    const access = new ManagerAccessService(store);
-    edit = new EditBalanceListCommand(store, access, new IssueReportCommand());
-    join = new PublicBalancerCommand(store, access, new IssueReportCommand());
+    const panel = createPanel();
+    store = panel.store;
+    ({ edit, join } = panel.commands);
   });
 
   it('removes the selected player after an earlier one left', async () => {

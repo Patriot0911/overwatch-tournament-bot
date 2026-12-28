@@ -15,7 +15,6 @@ import { BalanceListSessionStore } from '../balance-list-session.store';
 import {
   ADD_PLAYER_BUTTON_ID,
   ADD_PLAYER_MODAL_ID,
-  DEFAULT_RANK_DISPLAY,
   FORM_REJECTED_MESSAGE,
   PLAYER_FORM_FIELD_DAMAGE,
   PLAYER_FORM_FIELD_DISCORD_ID,
@@ -32,8 +31,9 @@ import {
   type BalancerPlayerInput,
   emptyToUndefined,
 } from '../dto/balancer-input.schema';
-import { refreshPublicList } from '../balance-list.publisher';
 import { ManagerAccessService } from '../manager-access.service';
+import { PublicListService } from '../public-list.service';
+import { DEFAULT_SESSION_SETTINGS } from '../session-settings';
 import {
   buildManagerMessage,
   buildPublicMessage,
@@ -48,6 +48,7 @@ export class SetupBalanceListCommand {
   constructor(
     private readonly sessionStore: BalanceListSessionStore,
     private readonly access: ManagerAccessService,
+    private readonly publicList: PublicListService,
     private readonly issueReport: IssueReportCommand,
   ) {}
 
@@ -58,11 +59,23 @@ export class SetupBalanceListCommand {
       return;
     }
 
-    const players: BalancerPlayerInput[] = [];
-    await interaction.reply(buildPublicMessage(players, DEFAULT_RANK_DISPLAY));
+    await this.startSession(interaction, []);
+  }
+
+  private async startSession(
+    interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
+    players: BalancerPlayerInput[],
+  ): Promise<void> {
+    await interaction.reply(
+      buildPublicMessage(players, DEFAULT_SESSION_SETTINGS, {
+        analysis: { status: 'pending' },
+        priorities: {},
+      }),
+    );
 
     const message = await interaction.fetchReply();
     this.sessionStore.set(message.id, players, interaction.user.id);
+    this.publicList.track(message);
   }
 
   private async showImportModal(
@@ -114,12 +127,7 @@ export class SetupBalanceListCommand {
       return;
     }
 
-    await interaction.reply(
-      buildPublicMessage(result.data, DEFAULT_RANK_DISPLAY),
-    );
-
-    const message = await interaction.fetchReply();
-    this.sessionStore.set(message.id, result.data, interaction.user.id);
+    await this.startSession(interaction, result.data);
   }
 
   @ButtonClick(ADD_PLAYER_BUTTON_ID)
@@ -201,14 +209,9 @@ export class SetupBalanceListCommand {
     await interaction.update(
       buildManagerMessage(
         players,
-        this.sessionStore.getRankDisplay(interaction.message.id),
+        this.sessionStore.getSettings(interaction.message.id),
       ),
     );
-    await refreshPublicList(
-      interaction,
-      this.sessionStore.resolve(interaction.message.id),
-      players,
-      this.sessionStore.getRankDisplay(interaction.message.id),
-    );
+    this.publicList.changed(interaction.message.id);
   }
 }

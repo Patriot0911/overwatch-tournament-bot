@@ -30,16 +30,17 @@ A Discord bot that splits Overwatch players into balanced teams.
 | Role | `tank`, `damage` or `support` |
 | Rating | Positive integer strength of a player in one role |
 | Flex player | Player with a rating in more than one role |
-| Composition | Slots per role in one team; default 1 tank, 2 damage, 2 support |
+| Composition | Slots per role in one team; default 1 tank, 2 damage, 2 support. Set per session |
 | Bench | Players left out after all teams are full |
+| Priority | Games in a row a player has sat out; the highest total plays first |
+| Line-up | Who plays and in which role, before dividing into teams |
 | Split | One concrete distribution of players over teams, roles and bench |
 | Score | Imbalance of a split; lower is better, 0 is perfect |
 
 ## Not supported today
 
-- Publishing teams: the result is visible only to the manager who ran the balance.
 - Saving results, match history, wins and losses.
 - Player profiles: ranks are typed again for every session.
-- Changing team count, composition or role weights in the main flow (only `/balance-teams` accepts them).
+- Changing role weights in the main flow (only `/balance-teams` accepts them).
 - Constraints such as "keep together", "keep apart", captains or role preference order.
 - Tournaments, brackets, standings.

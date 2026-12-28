@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   ActionRowBuilder,
@@ -16,6 +17,7 @@ import {
   DEFAULT_ALGORITHM,
   DEFAULT_RANK_DISPLAY,
 } from '../balancer.constants';
+import { BalancerWorkerService } from '../balancer-worker.service';
 import {
   BalancerService,
   InvalidBalancerInputError,
@@ -33,6 +35,7 @@ import { IssueReportCommand } from './issue-report.command';
 export class BalanceTeamsCommand {
   constructor(
     private readonly balancerService: BalancerService,
+    private readonly worker: BalancerWorkerService,
     private readonly issueReport: IssueReportCommand,
   ) {}
 
@@ -124,15 +127,19 @@ export class BalanceTeamsCommand {
     }
 
     try {
-      const result = this.balancerService.balanceTeams(players.data, {
+      const isRandomized = this.balancerService
+        .listAlgorithms()
+        .some(({ name, isRandomized }) => isRandomized && name === algorithm);
+      const result = await this.worker.balance(players.data, {
         ...options.data,
         algorithm,
+        seed: isRandomized ? randomInt(2 ** 32) : undefined,
       });
       await interaction.editReply({
         embeds: [
           buildBalanceResultEmbed(
             result,
-            { algorithm, mode: 'accurate' },
+            { algorithm, mode: isRandomized ? 'rotating' : 'accurate' },
             DEFAULT_RANK_DISPLAY,
           ),
         ],

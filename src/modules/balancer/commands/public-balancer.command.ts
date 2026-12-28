@@ -25,10 +25,10 @@ import {
   emptyToUndefined,
 } from '../dto/balancer-input.schema';
 import { ManagerAccessService } from '../manager-access.service';
+import { PublicListService } from '../public-list.service';
 import {
   buildFullListMessage,
   buildManagerMessage,
-  buildPublicMessage,
   buildRankInputRow,
 } from '../views/balance-list.view';
 import { IssueReportCommand } from './issue-report.command';
@@ -39,6 +39,7 @@ export class PublicBalancerCommand {
   constructor(
     private readonly sessionStore: BalanceListSessionStore,
     private readonly access: ManagerAccessService,
+    private readonly publicList: PublicListService,
     private readonly issueReport: IssueReportCommand,
   ) {}
 
@@ -81,8 +82,7 @@ export class PublicBalancerCommand {
     if (!interaction.isFromMessage()) return;
 
     const sessionId = interaction.message.id;
-    const current = this.sessionStore.get(sessionId);
-    if (!current) {
+    if (!this.sessionStore.get(sessionId)) {
       await interaction.reply({
         content: SESSION_EXPIRED_MESSAGE,
         ephemeral: true,
@@ -112,23 +112,17 @@ export class PublicBalancerCommand {
       return;
     }
 
-    const players =
-      this.sessionStore.updatePlayer(sessionId, result.data) ??
+    if (!this.sessionStore.updatePlayer(sessionId, result.data)) {
       this.sessionStore.addPlayer(sessionId, result.data);
+    }
 
-    await interaction.update(
-      buildPublicMessage(
-        players ?? current,
-        this.sessionStore.getRankDisplay(interaction.message.id),
-      ),
-    );
+    await this.publicList.acknowledgeChange(interaction);
   }
 
   @ButtonClick(LEAVE_BUTTON_ID)
   async handleLeaveButton(interaction: ButtonInteraction): Promise<void> {
     const sessionId = interaction.message.id;
-    const current = this.sessionStore.get(sessionId);
-    if (!current) {
+    if (!this.sessionStore.get(sessionId)) {
       await interaction.reply({
         content: SESSION_EXPIRED_MESSAGE,
         ephemeral: true,
@@ -148,12 +142,7 @@ export class PublicBalancerCommand {
       return;
     }
 
-    await interaction.update(
-      buildPublicMessage(
-        players,
-        this.sessionStore.getRankDisplay(interaction.message.id),
-      ),
-    );
+    await this.publicList.acknowledgeChange(interaction);
   }
 
   @ButtonClick(FULL_LIST_BUTTON_ID)
@@ -185,7 +174,7 @@ export class PublicBalancerCommand {
 
     return buildFullListMessage(
       players,
-      this.sessionStore.getRankDisplay(interaction.message.id),
+      this.sessionStore.getSettings(interaction.message.id),
       page,
     );
   }
@@ -198,7 +187,7 @@ export class PublicBalancerCommand {
     await interaction.reply({
       ...buildManagerMessage(
         players,
-        this.sessionStore.getRankDisplay(interaction.message.id),
+        this.sessionStore.getSettings(interaction.message.id),
       ),
       ephemeral: true,
     });

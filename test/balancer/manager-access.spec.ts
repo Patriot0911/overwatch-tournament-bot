@@ -1,15 +1,8 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { PermissionFlagsBits, PermissionsBitField } from 'discord.js';
-import { BalanceListSessionStore } from '../../src/modules/balancer/balance-list-session.store';
-import { BalancerService } from '../../src/modules/balancer/balancer.service';
-import { BalanceManagerCommand } from '../../src/modules/balancer/commands/balance-manager.command';
-import { DevActionsCommand } from '../../src/modules/balancer/commands/dev-actions.command';
-import { EditBalanceListCommand } from '../../src/modules/balancer/commands/edit-balance-list.command';
-import { IssueReportCommand } from '../../src/modules/balancer/commands/issue-report.command';
-import { PublicBalancerCommand } from '../../src/modules/balancer/commands/public-balancer.command';
-import { SetupBalanceListCommand } from '../../src/modules/balancer/commands/setup-balance-list.command';
-import { ManagerAccessService } from '../../src/modules/balancer/manager-access.service';
+import type { BalanceListSessionStore } from '../../src/modules/balancer/balance-list-session.store';
+import { createPanel } from './helpers/panel';
 
 const PUBLIC_ID = 'public';
 const PANEL_ID = 'panel';
@@ -24,10 +17,22 @@ const PANEL_HANDLERS = {
     'handleEditPlayerModalSubmit',
     'handleRemovePlayerButton',
     'handleBackButton',
+  ],
+  settings: [
+    'handleSettingsButton',
     'handleRankDisplayButton',
+    'handleCompositionButton',
+    'handleCompositionSubmit',
   ],
   setup: ['handleAddPlayerButton', 'handleAddPlayerModalSubmit'],
-  balance: ['handleBalanceButton', 'handleBalanceSelect', 'handleReroll'],
+  balance: [
+    'handleBalanceButton',
+    'handleBalanceSelect',
+    'handleTeamCountSelect',
+    'handleReroll',
+    'handleConfirmTeams',
+    'handleUndoConfirm',
+  ],
   dev: [
     'handleDevButton',
     'handleSetOwnerButton',
@@ -76,27 +81,18 @@ function fakeInteraction(userId: string, extra: object = {}): any {
 
 describe('manager panel access', () => {
   let store: BalanceListSessionStore;
+  let panel: ReturnType<typeof createPanel>;
   let commands: Record<keyof typeof PANEL_HANDLERS, any>;
 
   beforeEach(() => {
-    store = new BalanceListSessionStore();
+    panel = createPanel();
+    ({ store, commands } = panel);
     store.set(
       PUBLIC_ID,
       [{ discordId: '1', username: 'one', tank: 100 }],
       'owner',
     );
     store.linkMessage(PANEL_ID, PUBLIC_ID);
-    const access = new ManagerAccessService(store);
-    commands = {
-      edit: new EditBalanceListCommand(store, access, new IssueReportCommand()),
-      setup: new SetupBalanceListCommand(
-        store,
-        access,
-        new IssueReportCommand(),
-      ),
-      balance: new BalanceManagerCommand(store, access, new BalancerService()),
-      dev: new DevActionsCommand(store, access, new IssueReportCommand()),
-    };
   });
 
   for (const [group, methods] of Object.entries(PANEL_HANDLERS)) {
@@ -153,11 +149,7 @@ describe('manager panel access', () => {
   });
 
   it('opens the panel only for the owner and administrators', async () => {
-    const join = new PublicBalancerCommand(
-      store,
-      new ManagerAccessService(store),
-      new IssueReportCommand(),
-    );
+    const join = panel.commands.join;
     const open = async (userId: string) => {
       const interaction = fakeInteraction(userId, {
         message: { id: PUBLIC_ID },
@@ -174,27 +166,19 @@ describe('manager panel access', () => {
   it('switches the rank display for the panel and the public message', async () => {
     const interaction = fakeInteraction('owner', {
       customId: 'balancer:rank-display-button:name',
-      channel: {
-        messages: {
-          edit: (id: string, payload: any) => {
-            interaction.calls.push({ method: `edit ${id}`, payload });
-            return Promise.resolve();
-          },
-        },
-      },
     });
-    await commands.edit.handleRankDisplayButton(interaction);
+    await commands.settings.handleRankDisplayButton(interaction);
 
-    assert.deepEqual(
-      interaction.calls.map((call: any) => call.method),
-      ['update', `edit ${PUBLIC_ID}`],
+    const description = (message: any) =>
+      message.embeds[0].toJSON().description as string;
+    assert.match(
+      description(interaction.calls[0].payload),
+      /shown as \*\*names/,
     );
-    for (const { payload } of interaction.calls) {
-      assert.match(payload.embeds[0].toJSON().description, /one +B4/);
-    }
+    assert.match(description(panel.publicList.render(PUBLIC_ID)), /one +B4/);
 
     store.moveSession(PUBLIC_ID, 'respawned');
-    assert.equal(store.getRankDisplay(PANEL_ID), 'name');
+    assert.equal(store.getSettings(PANEL_ID).rankDisplay, 'name');
   });
 
   it('lets anyone page through the full list, also after a respawn', async () => {
@@ -204,12 +188,7 @@ describe('manager panel access', () => {
       tank: 100,
     }));
     store.replacePlayers(PUBLIC_ID, players);
-    const access = new ManagerAccessService(store);
-    const list = new PublicBalancerCommand(
-      store,
-      access,
-      new IssueReportCommand(),
-    );
+    const list = panel.commands.join;
     const open = fakeInteraction('stranger', {
       message: { id: PUBLIC_ID },
       fetchReply: () => Promise.resolve({ id: 'full-list' }),

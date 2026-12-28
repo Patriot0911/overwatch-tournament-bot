@@ -4,22 +4,25 @@ import { solveAssignment } from './hungarian';
 import type { BalancingProblem } from './problem';
 import { roleRating } from './ratings';
 
-const UNAVAILABLE_COST = 1e9;
+const MIN_UNAVAILABLE_COST = 1e9;
+
+type UnsegmentedProblem = Omit<
+  BalancingProblem,
+  'rolePools' | 'bench' | 'requiredPriority'
+>;
+type RolePools = Pick<BalancingProblem, 'rolePools' | 'bench'>;
 
 /**
  * Splits players into role pools: decides which player fills each role slot,
  * so that every role slot of every team gets a player who can actually play it.
  *
- * Roles that only a few players can play are filled by exactly those players
- * (so they never take part in balancing another role); players who can play
- * several roles are placed where their role-weighted rating is highest. When
- * there are more players than slots, the ones whose role-weighted rating adds
- * the least are left out and returned as the bench.
+ * Players with the highest total priority play. Among equal priorities the
+ * role-weighted ratings are maximised, so roles that only a few players can
+ * play are filled by exactly those players, and the ones who add the least are
+ * left out and returned as the bench.
  */
-export function segmentRoles(
-  problem: Omit<BalancingProblem, 'rolePools' | 'bench'>,
-): Pick<BalancingProblem, 'rolePools' | 'bench'> {
-  const { players, slots, teamCount, composition, roleWeights } = problem;
+export function segmentRoles(problem: UnsegmentedProblem): RolePools {
+  const { players, teamCount, composition, roleWeights } = problem;
 
   for (const role of ROLES) {
     const needed = teamCount * composition[role];
@@ -33,15 +36,50 @@ export function segmentRoles(
     }
   }
 
+  return assignPlayers(
+    problem,
+    (player, role) =>
+      (roleRating(players[player], role) ?? 0) * roleWeights[role],
+  );
+}
+
+/**
+ * Fills every slot with the highest total priority, then the highest total
+ * `value` (which must not be negative).
+ */
+export function assignPlayers(
+  problem: UnsegmentedProblem,
+  value: (player: number, role: Role) => number,
+): RolePools {
+  const { players, slots, priorities } = problem;
+
+  const values = players.map(
+    (_, player) =>
+      Object.fromEntries(
+        ROLES.map((role) => [role, value(player, role)]),
+      ) as Record<Role, number>,
+  );
+  const maxValue = values.reduce(
+    (max, byRole) => Math.max(max, ...Object.values(byRole)),
+    0,
+  );
+  // One priority point outweighs the values of a whole line-up, and one
+  // unplayable role outweighs everything else.
+  const pointCost = maxValue * slots.length + 1;
+  const maxCost = Math.max(0, ...priorities) * pointCost + maxValue;
+  const unavailableCost = Math.max(
+    MIN_UNAVAILABLE_COST,
+    (maxCost + 1) * slots.length * 2,
+  );
+
   // Rows are slots, columns are players: with a surplus of players the
   // assignment picks the best player for every slot and leaves the rest out.
-  const cost = slots.map((slot) =>
-    players.map((player) => {
-      const rating = roleRating(player, slot.role);
-      return rating === null
-        ? UNAVAILABLE_COST
-        : -rating * roleWeights[slot.role];
-    }),
+  const cost = slots.map(({ role }) =>
+    players.map((player, index) =>
+      roleRating(player, role) === null
+        ? unavailableCost
+        : -values[index][role] - priorities[index] * pointCost,
+    ),
   );
   const playerOfSlot = solveAssignment(cost);
 

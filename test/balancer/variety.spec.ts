@@ -19,7 +19,10 @@ import {
   createProblem,
   type BalancingProblem,
 } from '../../src/modules/balancer/core/problem';
-import { canonicalKey } from '../../src/modules/balancer/core/variant-collector';
+import {
+  MAX_VARIANTS,
+  teamsKey,
+} from '../../src/modules/balancer/core/variant-collector';
 import { balancerListSchema } from '../../src/modules/balancer/dto/balancer-input.schema';
 import {
   assertValidResult,
@@ -82,16 +85,14 @@ function scoreOf(problem: BalancingProblem, perm: number[]): number {
   );
 }
 
+/** Who plays with whom, whatever the roles. */
 function keyOf(problem: BalancingProblem, perm: number[]): string {
   return problem.teamSlots
     .map((slotIndices) =>
-      ROLES.map((role) =>
-        slotIndices
-          .filter((s) => problem.slots[s].role === role)
-          .map((s) => problem.players[perm[s]].discordId)
-          .sort()
-          .join(','),
-      ).join('|'),
+      slotIndices
+        .map((s) => problem.players[perm[s]].discordId)
+        .sort()
+        .join(','),
     )
     .sort()
     .join('/');
@@ -107,7 +108,11 @@ function bruteForce(problem: BalancingProblem, tolerance: number) {
   const best = Math.min(...scored.map((entry) => entry.score));
   const within = new Map<string, number>();
   for (const entry of scored) {
-    if (entry.score <= best + tolerance) within.set(entry.key, entry.score);
+    if (entry.score > best + tolerance) continue;
+    within.set(
+      entry.key,
+      Math.min(entry.score, within.get(entry.key) ?? Infinity),
+    );
   }
   return { best, within };
 }
@@ -165,6 +170,13 @@ describe('exhaustive variants against a brute-force oracle', () => {
           [...expected.within.keys()].sort(),
           `pool ${index}, tolerance ${tolerance}`,
         );
+        for (const variant of variants) {
+          assert.equal(
+            evaluate(problem, variant).score,
+            expected.within.get(keyOf(problem, variant)),
+            'every team split comes with its best roles',
+          );
+        }
       });
     });
   }
@@ -273,7 +285,7 @@ describe('exact variant counts', () => {
     damage: 1000,
   }));
 
-  it('four identical duo players have 3 splits x 2 x 2 role placements = 12 variants', () => {
+  it('four identical duo players make 3 variants, however the roles are placed', () => {
     const problem = problemOf(identical, duo);
     const exhaustive = ALGORITHMS.exhaustive.findVariants!(problem, 0);
     const annealing = ALGORITHMS['simulated-annealing'].findVariants!(
@@ -281,15 +293,15 @@ describe('exact variant counts', () => {
       0,
     );
 
-    assert.equal(exhaustive.length, 12);
-    assert.equal(keysOf(problem, exhaustive).size, 12);
+    assert.equal(exhaustive.length, 3);
+    assert.equal(keysOf(problem, exhaustive).size, 3);
     assert.deepEqual(
       [...keysOf(problem, annealing)].sort(),
       [...keysOf(problem, exhaustive)].sort(),
     );
   });
 
-  it('two teams of three identical flex players have 10 splits x 6 x 6 = 360 variants', () => {
+  it('two teams of three identical flex players make 10 variants', () => {
     const six = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({
       discordId: id,
       username: id,
@@ -298,10 +310,7 @@ describe('exact variant counts', () => {
       support: 500,
     }));
     const problem = problemOf(six, SMALL);
-    assert.equal(
-      ALGORITHMS.exhaustive.findVariants!(problem, 0).length,
-      10 * 6 * 6,
-    );
+    assert.equal(ALGORITHMS.exhaustive.findVariants!(problem, 0).length, 10);
   });
 
   it('a pool whose best split is unique reports exactly one variant at tolerance 0', () => {
@@ -321,13 +330,13 @@ describe('exact variant counts', () => {
       const variants = algorithm.findVariants!(problem, 0);
       assert.equal(variants.length, 1, algorithm.name);
       assert.equal(
-        canonicalKey(problem, variants[0]),
-        canonicalKey(problem, ALGORITHMS.exhaustive.solve(problem)),
+        teamsKey(problem, variants[0]),
+        teamsKey(problem, ALGORITHMS.exhaustive.solve(problem)),
       );
     }
   });
 
-  it('two mirrored role placements of the same split count as two variants', () => {
+  it('mirrored role placements of the same teams are one variant', () => {
     const problem = problemOf(
       [
         { discordId: 'a', username: 'a', tank: 1000, damage: 100 },
@@ -338,8 +347,7 @@ describe('exact variant counts', () => {
       duo,
     );
     const variants = ALGORITHMS.exhaustive.findVariants!(problem, 0);
-    assert.equal(variants.length, 2);
-    assert.equal(keysOf(problem, variants).size, 2);
+    assert.equal(variants.length, 1);
   });
 
   it('caps the number of variants returned', () => {
@@ -351,13 +359,68 @@ describe('exact variant counts', () => {
       support: 700,
     }));
     const problem = problemOf(flex);
-    // 126 splits x 30 x 30 role placements = 113,400 equally good splits
+    // 126 equally good team splits, each with 30 x 30 role placements
     const variants = ALGORITHMS.exhaustive.findVariants!(problem, 0);
-    assert.equal(variants.length, 10_000);
-    assert.equal(keysOf(problem, variants).size, 10_000);
+    assert.equal(variants.length, MAX_VARIANTS);
+    assert.equal(keysOf(problem, variants).size, MAX_VARIANTS);
     assert.ok(
       variants.every((variant) => evaluate(problem, variant).score === 0),
     );
+  });
+});
+
+describe('variants of a pool with thousands of good splits', () => {
+  const rng = createRng(12);
+  const players = Array.from({ length: 22 }, (_, i) => {
+    const rating = 1000 + Math.floor(rng() * 30) * 100;
+    return {
+      discordId: `p${i}`,
+      username: `p${i}`,
+      tank: rating,
+      damage: rating + 100,
+      support: rating,
+    };
+  });
+  const problem = problemOf(players, DEFAULT_COMPOSITION, 4);
+  const variants = ALGORITHMS['simulated-annealing'].findVariants!(
+    problem,
+    400,
+  );
+
+  const teammates = (variant: number[]): Set<string> =>
+    new Set(
+      problem.teamSlots.flatMap((slots) =>
+        slots.flatMap((a) =>
+          slots
+            .filter((b) => variant[b] > variant[a])
+            .map((b) => `${variant[a]}-${variant[b]}`),
+        ),
+      ),
+    );
+
+  it('keeps the best one and the cap', () => {
+    assert.equal(variants.length, MAX_VARIANTS);
+    assert.equal(keysOf(problem, variants).size, MAX_VARIANTS);
+    const scores = variants.map((v) => evaluate(problem, v).score);
+    assert.ok(scores.every((score) => score <= scores[0] + 400));
+    assert.ok(
+      scores[0] <=
+        evaluate(problem, ALGORITHMS['simulated-annealing'].solve(problem))
+          .score,
+    );
+  });
+
+  it('has no near copies: any two differ in at least a third of teammates', () => {
+    const pairs = variants.map(teammates);
+    for (let i = 0; i < pairs.length; i++) {
+      for (let j = i + 1; j < pairs.length; j++) {
+        const changed = [...pairs[i]].filter((p) => !pairs[j].has(p)).length;
+        assert.ok(
+          changed / pairs[i].size >= 1 / 3,
+          `variants ${i} and ${j}: only ${changed} new pairs`,
+        );
+      }
+    }
   });
 });
 
@@ -535,6 +598,7 @@ describe('BalancerService variety mode', () => {
       service.listAlgorithms().map((a) => [a.name, a.supportsVariety]),
     );
     assert.deepEqual(support, {
+      guaranteed: false,
       'snake-draft': false,
       greedy: false,
       exhaustive: true,

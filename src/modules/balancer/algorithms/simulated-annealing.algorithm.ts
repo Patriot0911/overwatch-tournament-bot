@@ -25,6 +25,11 @@ const DEFAULT_OPTIONS: SimulatedAnnealingOptions = {
 const CYCLE_MOVE_PROBABILITY = 0.5;
 /** Bounds the work of walking across equally good splits. */
 const MAX_EXPANSION_EVALUATIONS = 300_000;
+/**
+ * Trying every three-slot cycle costs n³ / 3 evaluations. Pools above this size
+ * are polished with swaps only.
+ */
+const MAX_PLAYERS_FOR_ALL_CYCLES = 60;
 
 /**
  * Moves the players of the given slots one step along the list (with two slots
@@ -89,22 +94,40 @@ export class SimulatedAnnealingAlgorithm implements BalancerAlgorithm {
   }
 
   /**
+   * One short run that keeps the bench as it is and stops as soon as the score
+   * reaches `targetScore`.
+   */
+  balanceLineup(
+    problem: BalancingProblem,
+    start: SlotAssignment,
+    rng: () => number,
+    targetScore: number,
+  ): SlotAssignment {
+    return this.anneal(problem, start, rng, {
+      movableCount: problem.slots.length,
+      targetScore,
+    });
+  }
+
+  /**
    * The search only reports what it happened to visit. Equally good splits form
    * plateaus it does not walk across, so this explores the neighbours of every
-   * variant found (breadth first, best first) until no new one turns up or the
-   * evaluation budget runs out.
+   * variant found (breadth first, best first) until no new one turns up,
+   * there are plenty, or the evaluation budget runs out.
    */
   private expandVariants(
     problem: BalancingProblem,
     collector: VariantCollector,
   ): void {
     const slotCount = problem.players.length;
-    const queue = collector.results();
+    const queue = collector.candidates();
     let evaluations = 0;
 
     for (
       let head = 0;
-      head < queue.length && evaluations < MAX_EXPANSION_EVALUATIONS;
+      head < queue.length &&
+      evaluations < MAX_EXPANSION_EVALUATIONS &&
+      !collector.isFull;
       head++
     ) {
       const state = queue[head];
@@ -118,6 +141,7 @@ export class SimulatedAnnealingAlgorithm implements BalancerAlgorithm {
       };
 
       for (let a = 0; a < slotCount - 1; a++) {
+        if (evaluations >= MAX_EXPANSION_EVALUATIONS || collector.isFull) break;
         for (let b = a + 1; b < slotCount; b++) {
           visit([a, b]);
           for (let c = b + 1; c < slotCount; c++) {
@@ -141,7 +165,7 @@ export class SimulatedAnnealingAlgorithm implements BalancerAlgorithm {
     collector?.add(start, bestScore);
 
     for (let run = 0; run < this.options.restarts && bestScore > 0; run++) {
-      const candidate = this.anneal(problem, start, rng, collector);
+      const candidate = this.anneal(problem, start, rng, { collector });
       const score = evaluate(problem, candidate).score;
       if (score < bestScore) {
         best = candidate;
@@ -156,11 +180,18 @@ export class SimulatedAnnealingAlgorithm implements BalancerAlgorithm {
     problem: BalancingProblem,
     start: SlotAssignment,
     rng: () => number,
-    collector?: VariantCollector,
+    {
+      collector,
+      targetScore = 0,
+      movableCount = problem.players.length,
+    }: {
+      collector?: VariantCollector;
+      targetScore?: number;
+      /** Only the players at the first positions are moved. */
+      movableCount?: number;
+    },
   ): SlotAssignment {
     const { iterations, startTemperatureFactor, coolingRange } = this.options;
-    const slotCount = problem.players.length;
-
     let current = start;
     let currentScore = evaluate(problem, current).score;
     let best = current;
@@ -169,11 +200,12 @@ export class SimulatedAnnealingAlgorithm implements BalancerAlgorithm {
     let temperature = Math.max(1, currentScore * startTemperatureFactor);
     const cooling = Math.pow(coolingRange, 1 / iterations);
 
-    for (let i = 0; i < iterations && bestScore > 0; i++) {
-      const moveSize = slotCount >= 3 && rng() < CYCLE_MOVE_PROBABILITY ? 3 : 2;
+    for (let i = 0; i < iterations && bestScore > targetScore; i++) {
+      const moveSize =
+        movableCount >= 3 && rng() < CYCLE_MOVE_PROBABILITY ? 3 : 2;
       const candidate = rotate(
         current,
-        pickDistinctSlots(rng, moveSize, slotCount),
+        pickDistinctSlots(rng, moveSize, movableCount),
       );
       const candidateScore = evaluate(problem, candidate).score;
       collector?.add(candidate, candidateScore);
@@ -193,7 +225,10 @@ export class SimulatedAnnealingAlgorithm implements BalancerAlgorithm {
     return best;
   }
 
-  /** Applies improving swaps and three-slot cycles until none is left. */
+  /**
+   * Applies improving swaps and, unless the pool is too large, three-slot cycles
+   * until none is left.
+   */
   private hillClimb(
     problem: BalancingProblem,
     start: SlotAssignment,
@@ -220,6 +255,7 @@ export class SimulatedAnnealingAlgorithm implements BalancerAlgorithm {
       for (let a = 0; a < slotCount - 1; a++) {
         for (let b = a + 1; b < slotCount; b++) {
           if (tryMove([a, b])) improved = true;
+          if (slotCount > MAX_PLAYERS_FOR_ALL_CYCLES) continue;
 
           for (let c = b + 1; c < slotCount; c++) {
             if (tryMove([a, b, c])) improved = true;

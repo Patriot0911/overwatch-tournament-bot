@@ -17,9 +17,9 @@ Priority: **P1** broken or wrong result, **P2** blocks growth (persistence, tour
 
 | Id | P | Issue | Evidence | Fix |
 | --- | --- | --- | --- | --- |
-| S3 | 2 | Sessions live only in memory: a restart loses every list; abandoned ones are never freed | Read | Persist sessions; add a lifetime |
+| S3 | 2 | Sessions live only in memory: a restart loses every list and all priorities; abandoned ones are never freed | Read | Persist sessions; add a lifetime |
 | S4 | 2 | The session id is the Discord message id; no guild or channel stored. Respawn has to re-key everything, and tournaments cannot refer to a list | Read | Own id; message, channel and guild as fields |
-| S5 | 2 | Results are not stored or modelled as an entity, so they cannot be published, replayed or used in a bracket | Read | Store results |
+| S5 | 2 | Results are not stored or modelled as an entity, so they cannot be replayed or used in a bracket; a confirmed game remains only as a channel message | Read | Store results |
 
 ## Discord layer
 
@@ -35,8 +35,14 @@ Priority: **P1** broken or wrong result, **P2** blocks growth (persistence, tour
 
 | Id | P | Issue | Evidence | Fix |
 | --- | --- | --- | --- | --- |
-| E1 | 2 | Balancing blocks the event loop: 1.3 s for Exhaustive with 11 players, 2.1 s for Wide with 60. The whole bot is frozen meanwhile | Confirmed | Worker thread, or a time budget |
-| E2 | 3 | The menu offers Exhaustive for lists it cannot handle (12+ players by default) | Confirmed | Filter by `supports` |
+| E2 | 3 | The menu offers Exhaustive for lists it cannot handle (12+ players with 1-2-2); the menu must keep every algorithm | Confirmed | Say so in the option's description |
+
+## Confirming and priorities
+
+| Id | P | Issue | Evidence | Fix |
+| --- | --- | --- | --- | --- |
+| G5 | 3 | Leaving and joining again resets the priority | Read | Keep it for the session |
+| G6 | 3 | The public message is edited with the bot's own channel access. Without View Channel, Join and Leave no longer update it; the failure is only logged | Read; not tried in Discord | Check permissions in `/setup-balancer` |
 
 ## Code organisation
 

@@ -21,7 +21,6 @@ import {
   PLAYER_FORM_FIELD_DAMAGE,
   PLAYER_FORM_FIELD_SUPPORT,
   PLAYER_FORM_FIELD_TANK,
-  RANK_DISPLAY_BUTTON_ID,
   REMOVE_PLAYER_BUTTON_ID,
 } from '../balancer.constants';
 import {
@@ -29,8 +28,8 @@ import {
   type BalancerPlayerInput,
   emptyToUndefined,
 } from '../dto/balancer-input.schema';
-import { refreshPublicList } from '../balance-list.publisher';
 import { ManagerAccessService } from '../manager-access.service';
+import { PublicListService } from '../public-list.service';
 import { encodePlayerRef, parsePlayerRef } from '../player-ref';
 import {
   buildEditListComponents,
@@ -48,6 +47,7 @@ export class EditBalanceListCommand {
   constructor(
     private readonly sessionStore: BalanceListSessionStore,
     private readonly access: ManagerAccessService,
+    private readonly publicList: PublicListService,
     private readonly issueReport: IssueReportCommand,
   ) {}
 
@@ -63,12 +63,10 @@ export class EditBalanceListCommand {
       return;
     }
 
-    const rankDisplay = this.sessionStore.getRankDisplay(
-      interaction.message.id,
-    );
+    const settings = this.sessionStore.getSettings(interaction.message.id);
     await interaction.update({
-      embeds: [buildListEmbed(players, rankDisplay)],
-      components: buildEditListComponents(players, 0, rankDisplay),
+      embeds: [buildListEmbed(players, settings)],
+      components: buildEditListComponents(players, 0, settings.rankDisplay),
     });
   }
 
@@ -86,12 +84,10 @@ export class EditBalanceListCommand {
 
     const page = Number(interaction.customId.split(':').pop());
 
-    const rankDisplay = this.sessionStore.getRankDisplay(
-      interaction.message.id,
-    );
+    const settings = this.sessionStore.getSettings(interaction.message.id);
     await interaction.update({
-      embeds: [buildListEmbed(players, rankDisplay)],
-      components: buildEditListComponents(players, page, rankDisplay),
+      embeds: [buildListEmbed(players, settings)],
+      components: buildEditListComponents(players, page, settings.rankDisplay),
     });
   }
 
@@ -205,15 +201,10 @@ export class EditBalanceListCommand {
     await interaction.update(
       buildManagerMessage(
         players,
-        this.sessionStore.getRankDisplay(interaction.message.id),
+        this.sessionStore.getSettings(interaction.message.id),
       ),
     );
-    await refreshPublicList(
-      interaction,
-      this.sessionStore.resolve(interaction.message.id),
-      players,
-      this.sessionStore.getRankDisplay(interaction.message.id),
-    );
+    this.publicList.changed(interaction.message.id);
   }
 
   @ButtonClick(REMOVE_PLAYER_BUTTON_ID)
@@ -237,15 +228,10 @@ export class EditBalanceListCommand {
     await interaction.update(
       buildManagerMessage(
         players,
-        this.sessionStore.getRankDisplay(interaction.message.id),
+        this.sessionStore.getSettings(interaction.message.id),
       ),
     );
-    await refreshPublicList(
-      interaction,
-      this.sessionStore.resolve(interaction.message.id),
-      players,
-      this.sessionStore.getRankDisplay(interaction.message.id),
-    );
+    this.publicList.changed(interaction.message.id);
   }
 
   @ButtonClick(BACK_BUTTON_ID)
@@ -256,26 +242,6 @@ export class EditBalanceListCommand {
     await this.showMainPanel(interaction, players);
   }
 
-  @ButtonClick(RANK_DISPLAY_BUTTON_ID)
-  async handleRankDisplayButton(interaction: ButtonInteraction): Promise<void> {
-    const players = await this.access.authorize(interaction);
-    if (!players) return;
-
-    const messageId = interaction.message.id;
-    const rankDisplay = interaction.customId.endsWith(':name')
-      ? 'name'
-      : 'number';
-    this.sessionStore.setRankDisplay(messageId, rankDisplay);
-
-    await this.showMainPanel(interaction, players);
-    await refreshPublicList(
-      interaction,
-      this.sessionStore.resolve(messageId),
-      players,
-      rankDisplay,
-    );
-  }
-
   private async showMainPanel(
     interaction: ButtonInteraction,
     players: BalancerPlayerInput[],
@@ -283,7 +249,7 @@ export class EditBalanceListCommand {
     await interaction.update(
       buildManagerMessage(
         players,
-        this.sessionStore.getRankDisplay(interaction.message.id),
+        this.sessionStore.getSettings(interaction.message.id),
       ),
     );
   }

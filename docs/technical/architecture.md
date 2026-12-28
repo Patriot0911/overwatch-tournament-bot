@@ -11,14 +11,18 @@ src/database/               TypeORM module, CLI data source, entities, migration
 src/modules/discord/        client, decorators, handler discovery, /ping
 src/modules/balancer/
   balancer.service.ts       facade of the engine
-  algorithms/               four strategies + registry
-  core/                     problem model, scoring, Hungarian, RNG, variants
+  balancer-worker.service.ts      runs the engine in worker threads
+  balancer.worker.ts        entry point of a worker thread
+  algorithms/               five strategies + registry
+  core/                     problem model, feasibility, pool analysis, scoring, Hungarian, RNG, variants
   dto/                      zod schemas, JSON helpers
   interfaces/               option and result types
   rank-parser.ts            rank name <-> number
   balance-list-session.store.ts   in-memory sessions
-  balance-list.publisher.ts       edits the public message from a panel
+  public-list.service.ts    background analysis, throttled edits of the public message
+  balance-chooser.service.ts      builds the Balance screen
   manager-access.service.ts       session and rights check for manager handlers
+  session-settings.ts       per-session settings and their defaults
   player-ref.ts             encodes a player's id into a custom id
   balance-choice.ts         encodes algorithm + mode into a custom id
   balancer.constants.ts     domain defaults, custom ids, Discord limits, styling
@@ -30,7 +34,7 @@ test/balancer/              see testing.md
 
 ## Dependencies
 
-`commands → session store, publisher, service, views, dto`; `service → algorithms → core`.
+`commands → session store, public list, chooser, worker service, views, dto`; `public list → worker service → (thread) service → algorithms → core`.
 `algorithms/` and `core/` use neither NestJS nor discord.js, but import types from `dto/` and defaults from `balancer.constants.ts`.
 `BalancerModule` does not import `DiscordModule`: its handlers are found by scanning all providers.
 

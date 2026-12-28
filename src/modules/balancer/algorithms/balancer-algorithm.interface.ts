@@ -4,6 +4,8 @@ import type { BalancingProblem, SlotAssignment } from '../core/problem';
 export interface BalancerAlgorithm {
   readonly name: AlgorithmName;
   readonly description: string;
+  /** True when the algorithm should get a new seed for every run. */
+  readonly isRandomized?: boolean;
   /** False when the problem is too large / unsuitable for this algorithm. */
   supports(problem: BalancingProblem): boolean;
   solve(problem: BalancingProblem): SlotAssignment;

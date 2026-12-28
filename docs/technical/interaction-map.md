@@ -32,16 +32,21 @@ View: `balance-list.view.ts`.
 | `edit-list-select` (page; value = `discordId`) | select | `edit-balance-list.command.ts` |
 | `edit-player-button`, `remove-player-button` (encoded `discordId`) | button | `edit-balance-list.command.ts` |
 | `edit-player-modal` (encoded `discordId`) | modal | `edit-balance-list.command.ts` |
-| `rank-display-button` (`number` or `name`) | button | `edit-balance-list.command.ts` |
+| `settings-button` | button | `settings.command.ts` |
+| `rank-display-button` (`number` or `name`) | button | `settings.command.ts` |
+| `composition-button`, `composition-modal` (`settings` or `balance`: screen to return to) | button, modal | `settings.command.ts` |
 | `back-button` | button | `edit-balance-list.command.ts` |
 | `balance-button`, `balance-select` | button, select | `balance-manager.command.ts` |
+| `team-count-select` (value = `auto` or a number) | select | `balance-manager.command.ts` |
+| `confirm-teams-button` (`algorithm[.mode]`) | button | `balance-manager.command.ts` |
+| `undo-confirm-button` (`algorithm[.mode]` or `chooser`: screen to return to) | button | `balance-manager.command.ts` |
 | `reroll-button` (`algorithm[.mode]`) | button | `balance-manager.command.ts` |
 | `dev-button`, `copy-json-button`, `respawn-button` | button | `dev-actions.command.ts` |
 | `apply-json-button`, `apply-json-modal` | button, modal | `dev-actions.command.ts` |
 | `set-owner-button`, `set-owner-select` | button, user select | `dev-actions.command.ts` |
 | `end-session-button`, `end-session-confirm` | button | `dev-actions.command.ts` |
 
-Views: `balance-list.view.ts` (list, edit), `balance-teams.view.ts` (balance), `dev-actions.view.ts` (dev).
+Views: `balance-list.view.ts` (list, edit), `balance-teams.view.ts` (balance), `settings.view.ts` (settings), `dev-actions.view.ts` (dev).
 
 ## Validation reports
 
