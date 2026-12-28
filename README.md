@@ -72,3 +72,7 @@ docker compose up -d --build
 
 Піднімає `postgres`, one-shot `migrate` (міграції) і `bot`. `migrate` і `bot` використовують один образ;
 бот стартує лише після успішних міграцій.
+
+## Деплой
+
+Push у `production` → CI → образ у GHCR → оновлення стеку на сервері по SSH. Деталі: [deploy/README.md](deploy/README.md).

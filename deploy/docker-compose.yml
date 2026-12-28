@@ -1,0 +1,56 @@
+# production stack of the bot; lives on the server in /app/ow-balancer next to .env
+# no published ports: the bot only makes outgoing connections, postgres is reachable only inside this network
+name: ow-balancer
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: ${DB_NAME:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      # TCP: the temporary first-time setup server listens only on the socket and would look healthy too early
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    image: ${BOT_IMAGE:-ghcr.io/patriot0911/overwatch-tournament-bot}:${BOT_TAG:-latest}
+    command: migrate
+    env_file: .env
+    environment: &bot-env
+      NODE_ENV: production
+      DB_HOST: postgres
+      DB_PORT: '5432'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  bot:
+    image: ${BOT_IMAGE:-ghcr.io/patriot0911/overwatch-tournament-bot}:${BOT_TAG:-latest}
+    container_name: ow-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      <<: *bot-env
+      NODE_OPTIONS: --max-old-space-size=320
+      DISCORD_TOKEN: ${DISCORD_TOKEN:?}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    mem_limit: 768m
+    stop_grace_period: 20s
+
+volumes:
+  pgdata:

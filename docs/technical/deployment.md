@@ -1,7 +1,5 @@
 # Deployment
 
-This describes the files as written. Several parts do not work; see [../audit/technical-issues.md](../audit/technical-issues.md), section "Delivery".
-
 ## Local
 
 `docker compose -f docker-compose.dev.yml up -d` starts PostgreSQL only (project `overwatch-tournament-bot-dev`, own volume); then `npm run migration:run` and `npm run start:dev`.
@@ -10,12 +8,13 @@ This describes the files as written. Several parts do not work; see [../audit/te
 
 | File | Purpose |
 | --- | --- |
-| `Dockerfile` | Bot: multi-stage Node 24, production dependencies only, non-root, `tini` as PID 1, runs `node dist/main` |
+| `Dockerfile` | Bot: multi-stage Node 24, production dependencies only, non-root, `tini` as PID 1, entrypoint `docker-entrypoint.sh` |
+| `docker-entrypoint.sh` | Image commands: `serve` (default), `migrate`, `migrate:revert`, `migrate:show`; anything else is executed as is |
 
 `.dockerignore` is an allowlist: a new file or folder needed by a build must be added there.
 `tsconfig.build.json` must exclude every TypeScript folder outside `src/`, otherwise the output moves from `dist/main.js` to `dist/src/main.js`.
 
-## `docker-compose.yml`
+## `docker-compose.yml` (local full stack)
 
 `postgres` (healthy) → `migrate` (exits 0) → `bot`. If a migration fails, `up` fails and the bot does not start.
 
@@ -24,8 +23,13 @@ This describes the files as written. Several parts do not work; see [../audit/te
 - Variables are listed explicitly: a new one must be added to the service's `environment`.
 - PostgreSQL is published on localhost only. Logs rotate at 3 × 10 MB per container.
 
-## CI/CD (`deploy.yml`)
+## Production (`deploy/`)
 
-Trigger: push to `production` or manual. Builds both images to `ghcr.io/patriot0911/overwatch-tournament-bot/{bot,migrate}:latest`, then over SSH runs `docker compose pull`, `up -d` and `image prune` in `/app/ow-balancer`.
+`deploy/docker-compose.yml` is the server stack: the same `postgres` → `migrate` → `bot` chain, but with the prebuilt GHCR image, memory limits and no published ports. Setup and manual operations: [../../deploy/README.md](../../deploy/README.md).
 
-Secrets: `SSH_HOST`, `SSH_USER`, `SSH_KEY`. There are no lint, test or build checks before deployment.
+## CI/CD
+
+- `ci.yml`: pull requests to `master` / `production`, push to `master`, manual, and called by `deploy.yml`. Jobs: lint, typecheck and build; tests; migrations on an empty database with revert and re-run; image build without push. The bot itself is not started: that needs a Discord token.
+- `deploy.yml`: push to `production` or manual. CI → image `ghcr.io/patriot0911/overwatch-tournament-bot` tagged `latest` and `sha-<short>` → over SSH in `/app/ow-balancer`: `pull`, `up -d`, check after 20 s that the bot is running and not restarting, `image prune`.
+- Secrets in the `production` environment: `SSH_HOST`, `SSH_USER`, `SSH_KEY`.
+- Dependabot opens pull requests to `master` for npm, Docker and GitHub Actions.

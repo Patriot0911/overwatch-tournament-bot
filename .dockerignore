@@ -6,5 +6,6 @@
 !tsconfig.json
 !tsconfig.build.json
 !src
+!docker-entrypoint.sh
 **/.DS_Store
 **/.env*
