@@ -24,6 +24,7 @@ import { DISCORD_EVENT_METADATA } from './decorators/discord-event.decorator';
 import { MODAL_METADATA } from './decorators/modal.decorator';
 import { SELECT_MENU_METADATA } from './decorators/select-menu.decorator';
 import { DISCORD_CLIENT } from './discord.constants';
+import { runInGuild } from './guild-context';
 import { replyWithError } from './interaction-error';
 
 @Injectable()
@@ -197,7 +198,9 @@ export class DiscordExplorer implements OnModuleInit {
 
     this.client.on('interactionCreate', (interaction: Interaction) =>
       runWithLocale(resolveLocale(interaction.locale), () =>
-        this.dispatchInteraction(interaction),
+        runInGuild(interaction.guild, () =>
+          this.dispatchInteraction(interaction),
+        ),
       ),
     );
   }

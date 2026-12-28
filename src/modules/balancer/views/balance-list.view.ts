@@ -28,7 +28,6 @@ import {
   JOIN_BUTTON_ID,
   LEAVE_BUTTON_ID,
   REMOVE_PLAYER_BUTTON_ID,
-  ROLE_EMOJI,
   ROLES,
   SELECT_OPTION_TEXT_LIMIT,
   SETTINGS_BUTTON_ID,
@@ -43,6 +42,7 @@ import { formatAvailability, formatPriorities } from './availability';
 import { formatComposition } from './composition';
 import { buildPagerRow, clampPage } from './pager.view';
 import { buildPlayerTable } from './player-table';
+import { roleEmoji } from './role-emoji';
 import { truncate } from './text';
 
 const MAX_TITLE_NAME_LENGTH = 100;
@@ -332,7 +332,7 @@ function playerRoleLines(player: BalancerPlayerInput): string[] {
     if (rating === undefined) return [];
 
     return [
-      `${ROLE_EMOJI[role]} ${t().roles[role]} · **${formatRankValue(rating)}** \`${rating}\``,
+      `${roleEmoji(role)} ${t().roles[role]} · **${formatRankValue(rating)}** \`${rating}\``,
     ];
   });
 }
@@ -340,7 +340,7 @@ function playerRoleLines(player: BalancerPlayerInput): string[] {
 function buildListSummary(players: BalancerPlayerInput[]): string {
   const roleCounts = ROLES.map((role) => {
     const capable = players.filter((player) => player[role] !== undefined);
-    return `${ROLE_EMOJI[role]} **${capable.length}**`;
+    return `${roleEmoji(role)} **${capable.length}**`;
   }).join(' · ');
 
   return `👥 ${t().list.summary(players.length, roleCounts)}`;

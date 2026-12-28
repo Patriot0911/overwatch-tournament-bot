@@ -1,11 +1,12 @@
 import { escapeMarkdown } from 'discord.js';
 import { t } from '../../../i18n';
-import { ROLE_EMOJI, ROLES, type RoleComposition } from '../balancer.constants';
+import { ROLES, type RoleComposition } from '../balancer.constants';
 import type { PoolAnalysis } from '../core/pool-analysis';
 import { MIN_TEAM_COUNT } from '../core/problem';
 import type { BalancerPlayerInput } from '../dto/balancer-input.schema';
 import type { AnalysisState } from '../interfaces/analysis-state.interface';
 import type { SessionSettings } from '../session-settings';
+import { roleEmoji } from './role-emoji';
 import { truncate } from './text';
 
 const MAX_PRIORITY_NAMES = 10;
@@ -90,7 +91,7 @@ function formatLimit(
   const usedRoles = ROLES.filter((role) => composition[role] > 0);
   const isAnyRole = roles.length === usedRoles.length && roles.length > 1;
   const roleNames = roles
-    .map((role) => `${ROLE_EMOJI[role]} ${t().roles[role]}`)
+    .map((role) => `${roleEmoji(role)} ${t().roles[role]}`)
     .join(' + ');
   return [
     t().availability.limit(

@@ -35,6 +35,7 @@ import {
   VARIETY_LEVELS,
   type AlgorithmName,
   type RankDisplay,
+  type Role,
 } from '../balancer.constants';
 import type { PoolAnalysis, TeamCountOption } from '../core/pool-analysis';
 import { MIN_TEAM_COUNT } from '../core/problem';
@@ -51,6 +52,7 @@ import { baseEmbed } from './balance-list.view';
 import { formatComposition } from './composition';
 import { formatMap } from '../../maps/maps.view';
 import { formatRankCell } from './rank-display';
+import { roleEmoji } from './role-emoji';
 import { buildCompositionButton } from './settings.view';
 import { truncate } from './text';
 
@@ -156,7 +158,7 @@ function formatRoleNeeds(
       const needed = teams * settings.composition[role];
       const available = analysis.available[role];
       const mark = available < needed ? ' ⚠️' : '';
-      return `${ROLE_EMOJI[role]} ${t().chooser.roleNeed(t().roles[role], needed, available)}${mark}`;
+      return `${roleEmoji(role)} ${t().chooser.roleNeed(t().roles[role], needed, available)}${mark}`;
     },
   );
 
@@ -301,11 +303,11 @@ export function buildBalanceResultEmbed(
   const embed = baseEmbed().setTitle(`⚖️ ${t().result.title}`);
 
   const benchFields = buildBenchFields(result);
-  const teamFields = buildTeamFields(result, rankDisplay);
 
   const hiddenNoteReserve = 100;
   let budget = EMBED_TOTAL_LIMIT - lines.join('\n').length - hiddenNoteReserve;
-  for (const field of benchFields) budget -= fieldLength(field);
+  budget -= fieldsLength(benchFields);
+  const teamFields = buildTeamFields(result, rankDisplay, budget);
 
   const shown: APIEmbedField[] = [];
   for (const field of teamFields) {
@@ -348,10 +350,13 @@ function buildTeamsPages(
   const pages: APIEmbedField[][] = [[]];
   let budget = EMBED_TOTAL_LIMIT - titleReserve;
 
-  for (const field of [
-    ...buildTeamFields(result, rankDisplay),
-    ...buildBenchFields(result),
-  ]) {
+  const benchFields = buildBenchFields(result);
+  const teamFields = buildTeamFields(
+    result,
+    rankDisplay,
+    budget - fieldsLength(benchFields),
+  );
+  for (const field of [...teamFields, ...benchFields]) {
     if (
       pages[pages.length - 1].length === EMBED_FIELD_COUNT_LIMIT ||
       fieldLength(field) > budget
@@ -377,21 +382,42 @@ function buildTeamsPages(
   }));
 }
 
+/**
+ * Codes of custom emojis are long, so standard ones are used when the codes
+ * would cut a team or exceed `budget` characters.
+ */
 function buildTeamFields(
   { teams }: BalancedTeams,
   rankDisplay: RankDisplay,
+  budget: number,
+): APIEmbedField[] {
+  const fields = formatTeams(teams, rankDisplay, roleEmoji);
+  const fits =
+    fieldsLength(fields) <= budget &&
+    fields.every(({ value }) => value.length <= EMBED_FIELD_VALUE_LIMIT);
+  if (fits) return fields;
+
+  return formatTeams(teams, rankDisplay, (role) => ROLE_EMOJI[role]).map(
+    (field) => ({
+      ...field,
+      value: truncate(field.value, EMBED_FIELD_VALUE_LIMIT),
+    }),
+  );
+}
+
+function formatTeams(
+  teams: BalancedTeams['teams'],
+  rankDisplay: RankDisplay,
+  emojiOf: (role: Role) => string,
 ): APIEmbedField[] {
   return teams.map((team, index) => ({
     name: `🏁 ${t().result.team(index + 1, Math.round(team.totalRating))}`,
-    value: truncate(
-      team.slots
-        .map(
-          (slot) =>
-            `${ROLE_EMOJI[slot.role]} \`${formatRankCell(slot.rating, rankDisplay)}\` ${displayName(slot.player)}`,
-        )
-        .join('\n'),
-      EMBED_FIELD_VALUE_LIMIT,
-    ),
+    value: team.slots
+      .map(
+        (slot) =>
+          `${emojiOf(slot.role)} \`${formatRankCell(slot.rating, rankDisplay)}\` ${displayName(slot.player)}`,
+      )
+      .join('\n'),
     inline: true,
   }));
 }
@@ -411,6 +437,10 @@ function buildBenchFields({ bench }: BalancedTeams): APIEmbedField[] {
 
 function displayName(player: BalancerPlayerInput): string {
   return escapeMarkdown(truncate(player.username, MAX_RESULT_NAME_LENGTH));
+}
+
+function fieldsLength(fields: APIEmbedField[]): number {
+  return fields.reduce((sum, field) => sum + fieldLength(field), 0);
 }
 
 function fieldLength(field: APIEmbedField): number {

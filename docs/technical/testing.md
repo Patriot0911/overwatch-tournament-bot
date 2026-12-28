@@ -22,6 +22,7 @@ Only the engine, schemas, rank parser, player editing, manager access and views 
 | `properties.spec.ts` | Random pools and metamorphic properties |
 | `../maps/maps.spec.ts` | Map catalog, drawing rules, randomizer screens and access |
 | `../i18n/i18n.spec.ts` | Language of every screen, translated errors and commands, text limits |
+| `role-emoji.spec.ts` | Server emojis for roles, their fallbacks and embed limits |
 | `helpers/` | Independent result checker, random pool generator, all handlers wired to an inline worker (`panel.ts`) |
 
 Run one file: `node --require ts-node/register/transpile-only --test test/balancer/core.spec.ts`

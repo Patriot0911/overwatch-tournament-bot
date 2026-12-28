@@ -10,7 +10,8 @@ export const discordClientProvider: Provider = {
     configService: ConfigService<AppConfig, true>,
   ): Promise<Client> => {
     const client = new Client({
-      intents: [GatewayIntentBits.Guilds],
+      // GuildExpressions keeps the cached server emojis up to date.
+      intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildExpressions],
     });
 
     await client.login(configService.get('DISCORD_TOKEN', { infer: true }));

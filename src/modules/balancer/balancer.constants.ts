@@ -144,6 +144,13 @@ export const BALANCE_LIST_BANNER_URL =
   'https://i.postimg.cc/QCdt25qM/image-66.png';
 export const EMBED_DESCRIPTION_LIMIT = 4096;
 
+/** Custom emojis that replace the standard ones on servers that have them. */
+export const ROLE_GUILD_EMOJI_NAMES: Record<Role, string> = {
+  tank: 'uaow_tanks',
+  damage: 'uaow_dps',
+  support: 'uaow_heal',
+};
+
 export const ROLE_EMOJI: Record<Role, string> = {
   tank: '🔵',
   damage: '🔴',
