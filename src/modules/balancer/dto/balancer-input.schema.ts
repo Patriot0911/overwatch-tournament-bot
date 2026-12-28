@@ -1,4 +1,5 @@
 import { z, type ZodError } from 'zod';
+import { t } from '../../../i18n';
 import { encodePlayerRef } from '../player-ref';
 import { parseRankValue } from '../rank-parser';
 
@@ -9,8 +10,7 @@ const rankValueSchema = z
     if (parsed === null) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message:
-          'Invalid rank: expected a positive natural number or a valid Overwatch rank (e.g. "Gold 3", "Emerald 1", "Champion")',
+        message: t().validation.invalidRank,
       });
       return z.NEVER;
     }
@@ -30,9 +30,12 @@ export const balancerPlayerInputSchema = z
     discordId: z
       .string()
       .min(1)
-      .refine((id) => encodePlayerRef(id).length <= MAX_PLAYER_REF_LENGTH, {
-        message: 'discordId is too long',
-      }),
+      .refine(
+        (id) => encodePlayerRef(id).length <= MAX_PLAYER_REF_LENGTH,
+        () => ({
+          message: t().validation.discordIdTooLong,
+        }),
+      ),
     username: z.string().min(1),
     tank: roleRatingSchema,
     damage: roleRatingSchema,
@@ -43,15 +46,14 @@ export const balancerPlayerInputSchema = z
       player.tank !== undefined ||
       player.damage !== undefined ||
       player.support !== undefined,
-    {
-      message: 'At least one of tank, damage or support must be provided',
-    },
+    () => ({ message: t().validation.noRoles }),
   );
 
 const hasUniqueDiscordIds = (players: { discordId: string }[]): boolean =>
   new Set(players.map((player) => player.discordId)).size === players.length;
 
-const uniqueIdsIssue = { message: 'discordId values must be unique' };
+// Messages are functions, so that they use the language of the current reader.
+const uniqueIdsIssue = () => ({ message: t().validation.duplicateIds });
 
 /** A list of any size, including empty. */
 export const balancerListSchema = z
@@ -70,12 +72,14 @@ export type BalancerInput = z.infer<typeof balancerInputSchema>;
 const MAX_ISSUE_LENGTH = 200;
 
 export function zodIssueLines(error: ZodError): string[] {
-  return error.issues.map(({ path, message }) =>
-    (path.length > 0 ? `${path.join('.')}: ${message}` : message).slice(
+  return error.issues.map((issue) => {
+    const text = t().validation.issue(issue);
+    const { path } = issue;
+    return (path.length > 0 ? `${path.join('.')}: ${text}` : text).slice(
       0,
       MAX_ISSUE_LENGTH,
-    ),
-  );
+    );
+  });
 }
 
 export function emptyToUndefined(text: string): string | undefined {

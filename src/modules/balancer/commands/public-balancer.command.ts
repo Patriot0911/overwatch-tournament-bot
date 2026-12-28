@@ -4,12 +4,12 @@ import {
   type ButtonInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
+import { t } from '../../../i18n';
 import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { ModalSubmit } from '../../discord/decorators/modal.decorator';
 import { BalanceListSessionStore } from '../balance-list-session.store';
 import {
   CALL_MANAGER_BUTTON_ID,
-  FORM_REJECTED_MESSAGE,
   FULL_LIST_BUTTON_ID,
   FULL_LIST_PAGE_BUTTON_ID,
   JOIN_BUTTON_ID,
@@ -18,7 +18,6 @@ import {
   PLAYER_FORM_FIELD_DAMAGE,
   PLAYER_FORM_FIELD_SUPPORT,
   PLAYER_FORM_FIELD_TANK,
-  SESSION_EXPIRED_MESSAGE,
 } from '../balancer.constants';
 import {
   balancerPlayerInputSchema,
@@ -48,7 +47,7 @@ export class PublicBalancerCommand {
     const players = this.sessionStore.get(interaction.message.id);
     if (!players) {
       await interaction.reply({
-        content: SESSION_EXPIRED_MESSAGE,
+        content: t().common.sessionExpired,
         ephemeral: true,
       });
       return;
@@ -61,13 +60,21 @@ export class PublicBalancerCommand {
 
     const modal = new ModalBuilder()
       .setCustomId(`${JOIN_MODAL_ID}:join`)
-      .setTitle(existing ? 'Update your ranks' : 'Join the balancer')
+      .setTitle(existing ? t().forms.updateRanksTitle : t().forms.joinTitle)
       .addComponents(
-        buildRankInputRow(PLAYER_FORM_FIELD_TANK, 'Tank', existing?.tank),
-        buildRankInputRow(PLAYER_FORM_FIELD_DAMAGE, 'Damage', existing?.damage),
+        buildRankInputRow(
+          PLAYER_FORM_FIELD_TANK,
+          t().roles.tank,
+          existing?.tank,
+        ),
+        buildRankInputRow(
+          PLAYER_FORM_FIELD_DAMAGE,
+          t().roles.damage,
+          existing?.damage,
+        ),
         buildRankInputRow(
           PLAYER_FORM_FIELD_SUPPORT,
-          'Support',
+          t().roles.support,
           existing?.support,
         ),
       );
@@ -84,7 +91,7 @@ export class PublicBalancerCommand {
     const sessionId = interaction.message.id;
     if (!this.sessionStore.get(sessionId)) {
       await interaction.reply({
-        content: SESSION_EXPIRED_MESSAGE,
+        content: t().common.sessionExpired,
         ephemeral: true,
       });
       return;
@@ -106,7 +113,7 @@ export class PublicBalancerCommand {
     if (!result.success) {
       await this.issueReport.reply(
         interaction,
-        FORM_REJECTED_MESSAGE,
+        t().validation.formRejected,
         result.error,
       );
       return;
@@ -124,7 +131,7 @@ export class PublicBalancerCommand {
     const sessionId = interaction.message.id;
     if (!this.sessionStore.get(sessionId)) {
       await interaction.reply({
-        content: SESSION_EXPIRED_MESSAGE,
+        content: t().common.sessionExpired,
         ephemeral: true,
       });
       return;
@@ -136,7 +143,7 @@ export class PublicBalancerCommand {
     );
     if (!players) {
       await interaction.reply({
-        content: 'You are not in the list.',
+        content: t().common.notInList,
         ephemeral: true,
       });
       return;
@@ -166,7 +173,7 @@ export class PublicBalancerCommand {
     const players = this.sessionStore.get(interaction.message.id);
     if (!players) {
       await interaction.reply({
-        content: SESSION_EXPIRED_MESSAGE,
+        content: t().common.sessionExpired,
         ephemeral: true,
       });
       return undefined;

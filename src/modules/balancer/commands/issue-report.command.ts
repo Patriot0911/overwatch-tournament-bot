@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ButtonInteraction, ModalSubmitInteraction } from 'discord.js';
 import type { ZodError } from 'zod';
+import { t } from '../../../i18n';
 import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { ISSUE_PAGE_BUTTON_ID } from '../balancer.constants';
 import { zodIssueLines } from '../dto/balancer-input.schema';
@@ -41,7 +42,7 @@ export class IssueReportCommand {
     const report = this.reports.get(interaction.message.id);
     if (!report) {
       await interaction.reply({
-        content: 'This report is no longer available. Submit the data again.',
+        content: t().validation.reportExpired,
         ephemeral: true,
       });
       return;
@@ -68,7 +69,7 @@ function buildReportPage({ intro, lines }: IssueReport, requestedPage: number) {
   const content = [intro, ...shown];
   if (totalPages > 1) {
     content.push(
-      `*Problems ${start + 1}-${start + shown.length} of ${lines.length}*`,
+      `*${t().validation.range(start + 1, start + shown.length, lines.length)}*`,
     );
   }
 

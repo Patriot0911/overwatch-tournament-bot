@@ -7,6 +7,7 @@ Validated by `src/config/config.schema.ts`; template in `.env.example`.
 | Variable | Default |
 | --- | --- |
 | `NODE_ENV` (`development` / `production`) | `development` |
+| `BOT_LOCALE` (`uk` / `en`), language of public messages | `uk` |
 | `DISCORD_TOKEN`, `DISCORD_CLIENT_ID` | required |
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | required |
 | `DB_PORT` | 5432 |

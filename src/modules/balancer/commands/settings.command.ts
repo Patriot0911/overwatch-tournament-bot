@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ButtonInteraction, ModalSubmitInteraction } from 'discord.js';
+import { t } from '../../../i18n';
 import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { ModalSubmit } from '../../discord/decorators/modal.decorator';
 import { BalanceChooserService } from '../balance-chooser.service';
@@ -84,7 +85,7 @@ export class SettingsCommand {
     if (!result.success) {
       await this.issueReport.reply(
         interaction,
-        'The composition was not changed:',
+        t().validation.compositionRejected,
         result.error,
       );
       return;

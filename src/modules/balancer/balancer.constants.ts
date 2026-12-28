@@ -106,11 +106,6 @@ export const EMBED_FIELD_VALUE_LIMIT = 1024;
 export const EMBED_FIELD_COUNT_LIMIT = 25;
 export const EMBED_TOTAL_LIMIT = 6000;
 
-export const FORM_REJECTED_MESSAGE = 'The form was not saved:';
-
-export const SESSION_EXPIRED_MESSAGE =
-  'Session expired. Please run /setup-balancer again.';
-
 export const ADD_PLAYER_BUTTON_ID = 'balancer:add-player-button';
 export const ADD_PLAYER_MODAL_ID = 'balancer:add-player-modal';
 
@@ -149,8 +144,8 @@ export const BALANCE_LIST_BANNER_URL =
   'https://i.postimg.cc/QCdt25qM/image-66.png';
 export const EMBED_DESCRIPTION_LIMIT = 4096;
 
-export const ROLE_DISPLAY: Record<Role, { emoji: string; label: string }> = {
-  tank: { emoji: '🔵', label: 'Tank' },
-  damage: { emoji: '🔴', label: 'Damage' },
-  support: { emoji: '🟢', label: 'Support' },
+export const ROLE_EMOJI: Record<Role, string> = {
+  tank: '🔵',
+  damage: '🔴',
+  support: '🟢',
 };

@@ -7,6 +7,7 @@ NestJS 10 application context (no HTTP server), discord.js 14, TypeORM 0.3 + Pos
 ```
 src/main.ts                 bootstrap
 src/config/                 zod env schema, global ConfigModule
+src/i18n/                   Ukrainian and English texts, current language
 src/database/               TypeORM module, CLI data source, entities, migrations
 src/modules/discord/        client, decorators, handler discovery, /ping
 src/modules/balancer/
@@ -54,7 +55,7 @@ test/balancer/              see testing.md
 ## Conventions
 
 - Slash command body: `*.meta.ts`; handler: `*.command.ts`.
-- User-facing text is English, hardcoded in handlers and views. README is Ukrainian.
+- User-facing text lives in `src/i18n/`, never in handlers or views; see [localization.md](localization.md). README is Ukrainian.
 - Every handler reachable from the manager panel starts with `ManagerAccessService.authorize`; add it to `manager-access.spec.ts`.
 - Views cut user-supplied text to Discord limits (`views/text.ts`).
-- Expected balancing failures throw `InvalidBalancerInputError`; handlers show its message.
+- Expected balancing failures throw `InvalidBalancerInputError`; handlers show its translated `issue`.

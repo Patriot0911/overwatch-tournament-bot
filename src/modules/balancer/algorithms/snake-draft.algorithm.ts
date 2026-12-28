@@ -15,8 +15,6 @@ import type { BalancerAlgorithm } from './balancer-algorithm.interface';
  */
 export class SnakeDraftAlgorithm implements BalancerAlgorithm {
   readonly name = 'snake-draft';
-  readonly description =
-    'Fast baseline: sort each role pool by rating, deal to teams in snake order.';
 
   supports(): boolean {
     return true;

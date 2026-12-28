@@ -1,15 +1,18 @@
 import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { en, uk } from '../../../i18n';
 import { SETUP_BALANCER_IMPORT_OPTION } from '../balancer.constants';
 
 export default function setupBalanceListMeta() {
   return new SlashCommandBuilder()
     .setName('setup-balancer')
-    .setDescription('Set up the balancer and prepare its list of players')
+    .setDescription(en.commands.setupBalancer)
+    .setDescriptionLocalizations({ uk: uk.commands.setupBalancer })
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addBooleanOption((option) =>
       option
         .setName(SETUP_BALANCER_IMPORT_OPTION)
-        .setDescription('Paste a JSON array of players before setting up')
+        .setDescription(en.commands.setupBalancerImport)
+        .setDescriptionLocalizations({ uk: uk.commands.setupBalancerImport })
         .setRequired(false),
     )
     .toJSON();

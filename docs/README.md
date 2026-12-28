@@ -22,6 +22,7 @@ Docs describe the code as it is now; planned work does not belong here.
 | How are commands, buttons, modals and events routed? | [technical/discord-layer.md](technical/discord-layer.md) |
 | Which custom id belongs to which handler and view? | [technical/interaction-map.md](technical/interaction-map.md) |
 | Where does list state live, how are messages linked? | [technical/session-store.md](technical/session-store.md) |
+| Which language is a text shown in, how to add one? | [technical/localization.md](technical/localization.md) |
 | Balancer service API, problem model, scoring, algorithms | [technical/balancer-engine.md](technical/balancer-engine.md) |
 | Players/options JSON format and validation | [technical/input-schemas.md](technical/input-schemas.md) |
 | Env variables, entities, migrations | [technical/config-and-database.md](technical/config-and-database.md) |

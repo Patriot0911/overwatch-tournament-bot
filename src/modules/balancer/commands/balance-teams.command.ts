@@ -8,6 +8,7 @@ import {
   type ChatInputCommandInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
+import { t } from '../../../i18n';
 import { Command } from '../../discord/decorators/command.decorator';
 import { ModalSubmit } from '../../discord/decorators/modal.decorator';
 import {
@@ -46,7 +47,7 @@ export class BalanceTeamsCommand {
 
     const playersInput = new TextInputBuilder()
       .setCustomId(BALANCE_TEAMS_MODAL_INPUT_ID)
-      .setLabel('Players JSON')
+      .setLabel(t().forms.playersJson)
       .setStyle(TextInputStyle.Paragraph)
       .setPlaceholder(
         '[{"discordId":"1","username":"a","tank":3000,"support":2500}]',
@@ -55,7 +56,7 @@ export class BalanceTeamsCommand {
 
     const optionsInput = new TextInputBuilder()
       .setCustomId(BALANCE_TEAMS_MODAL_OPTIONS_ID)
-      .setLabel('Options JSON (optional)')
+      .setLabel(t().forms.optionsJson)
       .setStyle(TextInputStyle.Paragraph)
       .setPlaceholder(
         '{"teamCount":2,"composition":{"tank":1,"damage":2,"support":2},"roleWeights":{"tank":1.6}}',
@@ -64,7 +65,7 @@ export class BalanceTeamsCommand {
 
     const modal = new ModalBuilder()
       .setCustomId(`${BALANCE_TEAMS_MODAL_ID}:${algorithm}`)
-      .setTitle('Balance teams')
+      .setTitle(t().forms.balanceTeamsTitle)
       .addComponents(
         new ActionRowBuilder<TextInputBuilder>().addComponents(playersInput),
         new ActionRowBuilder<TextInputBuilder>().addComponents(optionsInput),
@@ -79,7 +80,7 @@ export class BalanceTeamsCommand {
 
     const algorithm = interaction.customId.split(':').pop() ?? '';
     if (!this.balancerService.isAlgorithmName(algorithm)) {
-      await interaction.editReply(`Unknown algorithm "${algorithm}".`);
+      await interaction.editReply(t().chooser.unknownAlgorithm(algorithm));
       return;
     }
 
@@ -92,17 +93,13 @@ export class BalanceTeamsCommand {
 
     const playersJson = tryParseJson(rawPlayers);
     if (!playersJson) {
-      await interaction.editReply(
-        'Invalid players JSON. Please check the format and try again.',
-      );
+      await interaction.editReply(t().validation.invalidPlayersJson);
       return;
     }
 
     const optionsJson = rawOptions ? tryParseJson(rawOptions) : { value: {} };
     if (!optionsJson) {
-      await interaction.editReply(
-        'Invalid options JSON. Please check the format and try again.',
-      );
+      await interaction.editReply(t().validation.invalidOptionsJson);
       return;
     }
 
@@ -110,7 +107,7 @@ export class BalanceTeamsCommand {
     if (!players.success) {
       await this.issueReport.reply(
         interaction,
-        'Invalid players data:',
+        t().validation.invalidPlayers,
         players.error,
       );
       return;
@@ -120,7 +117,7 @@ export class BalanceTeamsCommand {
     if (!options.success) {
       await this.issueReport.reply(
         interaction,
-        'Invalid options:',
+        t().validation.invalidOptions,
         options.error,
       );
       return;
@@ -146,7 +143,7 @@ export class BalanceTeamsCommand {
       });
     } catch (error) {
       if (error instanceof InvalidBalancerInputError) {
-        await interaction.editReply(error.message);
+        await interaction.editReply(t().balancerIssue(error.issue));
         return;
       }
       throw error;

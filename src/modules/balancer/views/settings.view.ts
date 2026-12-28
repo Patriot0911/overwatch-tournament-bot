@@ -5,12 +5,12 @@ import {
   ModalBuilder,
   type TextInputBuilder,
 } from 'discord.js';
+import { t } from '../../../i18n';
 import {
   BACK_BUTTON_ID,
   COMPOSITION_BUTTON_ID,
   COMPOSITION_MODAL_ID,
   RANK_DISPLAY_BUTTON_ID,
-  ROLE_DISPLAY,
   ROLES,
 } from '../balancer.constants';
 import type { SessionSettings } from '../session-settings';
@@ -30,12 +30,12 @@ export function buildSettingsMessage({
   return {
     embeds: [
       baseEmbed()
-        .setTitle('⚙️ Settings')
+        .setTitle(`⚙️ ${t().settings.title}`)
         .setDescription(
           [
             formatComposition(composition),
-            `🏁 Teams: **${teamCount === undefined ? 'as many as possible' : `up to ${teamCount}`}**`,
-            `🔢 Ranks are shown as **${showsNumbers ? 'numbers' : 'names'}**`,
+            `🏁 ${t().settings.teams(teamCount)}`,
+            `🔢 ${showsNumbers ? t().settings.ranksAsNumbers : t().settings.ranksAsNames}`,
           ].join('\n'),
         ),
     ],
@@ -46,11 +46,13 @@ export function buildSettingsMessage({
           .setCustomId(
             `${RANK_DISPLAY_BUTTON_ID}:${showsNumbers ? 'name' : 'number'}`,
           )
-          .setLabel(showsNumbers ? 'Show rank names' : 'Show numbers')
+          .setLabel(
+            showsNumbers ? t().buttons.showRankNames : t().buttons.showNumbers,
+          )
           .setStyle(ButtonStyle.Primary),
         new ButtonBuilder()
           .setCustomId(`${BACK_BUTTON_ID}:main`)
-          .setLabel('Back')
+          .setLabel(t().buttons.back)
           .setStyle(ButtonStyle.Secondary),
       ),
     ],
@@ -62,7 +64,7 @@ export function buildCompositionButton(
 ): ButtonBuilder {
   return new ButtonBuilder()
     .setCustomId(`${COMPOSITION_BUTTON_ID}:${origin}`)
-    .setLabel('Change composition')
+    .setLabel(t().buttons.changeComposition)
     .setStyle(ButtonStyle.Primary);
 }
 
@@ -72,19 +74,19 @@ export function buildCompositionModal(
 ): ModalBuilder {
   return new ModalBuilder()
     .setCustomId(`${COMPOSITION_MODAL_ID}:${origin}`)
-    .setTitle('Team composition')
+    .setTitle(t().forms.compositionTitle)
     .addComponents(
       ...ROLES.map((role): ActionRowBuilder<TextInputBuilder> =>
         buildTextInputRow(
           role,
-          `${ROLE_DISPLAY[role].label} players per team`,
+          t().forms.playersPerTeam[role],
           String(composition[role]),
           true,
         ),
       ),
       buildTextInputRow(
         'teamCount',
-        'Teams (empty = as many as possible)',
+        t().forms.teamCount,
         teamCount?.toString(),
         false,
       ),

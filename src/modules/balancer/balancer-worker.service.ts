@@ -87,19 +87,14 @@ export class BalancerWorkerService implements OnModuleDestroy {
       };
       const onAbort = () => stop(cancelled.reason as Error);
       const timeout = setTimeout(
-        () =>
-          stop(
-            new InvalidBalancerInputError(
-              'The search took too long. Try another algorithm.',
-            ),
-          ),
+        () => stop(new InvalidBalancerInputError({ code: 'search-timeout' })),
         TASK_TIMEOUT_MS,
       );
 
       cancelled.addEventListener('abort', onAbort, { once: true });
       worker.once('message', (result: BalancerTaskResult) => {
         if (result.ok) resolve(result.value);
-        else reject(new InvalidBalancerInputError(result.inputError));
+        else reject(new InvalidBalancerInputError(result.inputIssue));
       });
       worker.once('error', reject);
       worker.once('exit', (code) => {

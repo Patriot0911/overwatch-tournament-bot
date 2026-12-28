@@ -5,6 +5,7 @@ import {
   type ButtonInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
+import { t } from '../../../i18n';
 import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { ModalSubmit } from '../../discord/decorators/modal.decorator';
 import { SelectMenu } from '../../discord/decorators/select-menu.decorator';
@@ -16,7 +17,6 @@ import {
   EDIT_LIST_SELECT_ID,
   EDIT_PLAYER_BUTTON_ID,
   EDIT_PLAYER_MODAL_ID,
-  FORM_REJECTED_MESSAGE,
   MODAL_TITLE_LIMIT,
   PLAYER_FORM_FIELD_DAMAGE,
   PLAYER_FORM_FIELD_SUPPORT,
@@ -57,7 +57,7 @@ export class EditBalanceListCommand {
     if (!players) return;
     if (players.length === 0) {
       await interaction.reply({
-        content: 'The list is empty.',
+        content: t().common.emptyList,
         ephemeral: true,
       });
       return;
@@ -104,7 +104,7 @@ export class EditBalanceListCommand {
     );
     if (!player) {
       await interaction.reply({
-        content: 'Player not found, the list may have changed.',
+        content: t().common.playerNotFound,
         ephemeral: true,
       });
       return;
@@ -126,7 +126,7 @@ export class EditBalanceListCommand {
     );
     if (!player) {
       await interaction.reply({
-        content: 'Player not found, the list may have changed.',
+        content: t().common.playerNotFound,
         ephemeral: true,
       });
       return;
@@ -136,11 +136,21 @@ export class EditBalanceListCommand {
       .setCustomId(
         `${EDIT_PLAYER_MODAL_ID}:${encodePlayerRef(player.discordId)}`,
       )
-      .setTitle(truncate(`Edit ranks: ${player.username}`, MODAL_TITLE_LIMIT))
+      .setTitle(
+        truncate(t().forms.editRanksTitle(player.username), MODAL_TITLE_LIMIT),
+      )
       .addComponents(
-        buildRankInputRow(PLAYER_FORM_FIELD_TANK, 'Tank', player.tank),
-        buildRankInputRow(PLAYER_FORM_FIELD_DAMAGE, 'Damage', player.damage),
-        buildRankInputRow(PLAYER_FORM_FIELD_SUPPORT, 'Support', player.support),
+        buildRankInputRow(PLAYER_FORM_FIELD_TANK, t().roles.tank, player.tank),
+        buildRankInputRow(
+          PLAYER_FORM_FIELD_DAMAGE,
+          t().roles.damage,
+          player.damage,
+        ),
+        buildRankInputRow(
+          PLAYER_FORM_FIELD_SUPPORT,
+          t().roles.support,
+          player.support,
+        ),
       );
 
     await interaction.showModal(modal);
@@ -160,7 +170,7 @@ export class EditBalanceListCommand {
     );
     if (!current) {
       await interaction.reply({
-        content: 'Player not found, the list may have changed.',
+        content: t().common.playerNotFound,
         ephemeral: true,
       });
       return;
@@ -183,7 +193,7 @@ export class EditBalanceListCommand {
     if (!result.success) {
       await this.issueReport.reply(
         interaction,
-        FORM_REJECTED_MESSAGE,
+        t().validation.formRejected,
         result.error,
       );
       return;
@@ -192,7 +202,7 @@ export class EditBalanceListCommand {
     const players = this.sessionStore.updatePlayer(sessionId, result.data);
     if (!players) {
       await interaction.reply({
-        content: 'Player not found, the list may have changed.',
+        content: t().common.playerNotFound,
         ephemeral: true,
       });
       return;
@@ -219,7 +229,7 @@ export class EditBalanceListCommand {
     );
     if (!players) {
       await interaction.reply({
-        content: 'Player not found, the list may have changed.',
+        content: t().common.playerNotFound,
         ephemeral: true,
       });
       return;

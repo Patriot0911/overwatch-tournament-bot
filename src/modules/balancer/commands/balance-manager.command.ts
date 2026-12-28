@@ -7,6 +7,7 @@ import {
   type Message,
   type MessageComponentInteraction,
 } from 'discord.js';
+import { t } from '../../../i18n';
 import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { SelectMenu } from '../../discord/decorators/select-menu.decorator';
 import { MapRandomizerService } from '../../maps/map-randomizer.service';
@@ -97,7 +98,7 @@ export class BalanceManagerCommand {
     const choice = parseChoice(interaction.values[0]);
     if (!choice) {
       await interaction.reply({
-        content: 'Unknown algorithm choice.',
+        content: t().chooser.unknownChoice,
         ephemeral: true,
       });
       return;
@@ -111,7 +112,7 @@ export class BalanceManagerCommand {
     const choice = parseChoice(interaction.customId.split(':').pop() ?? '');
     if (!choice) {
       await interaction.reply({
-        content: 'Unknown algorithm choice.',
+        content: t().chooser.unknownChoice,
         ephemeral: true,
       });
       return;
@@ -129,7 +130,7 @@ export class BalanceManagerCommand {
     const result = this.sessionStore.getProposal(messageId);
     if (!choice || !result) {
       await interaction.reply({
-        content: 'These teams are outdated. Balance again before confirming.',
+        content: t().result.outdated,
         ephemeral: true,
       });
       return;
@@ -138,7 +139,7 @@ export class BalanceManagerCommand {
     const missing = this.findMissingPlayers(messageId, result);
     if (missing.length > 0) {
       await interaction.reply({
-        content: `Not confirmed: ${missing.join(', ')} left or no longer plays the assigned role. Balance again to get current teams.`,
+        content: t().result.playersMissing(missing.join(', ')),
         ephemeral: true,
       });
       return;
@@ -153,8 +154,7 @@ export class BalanceManagerCommand {
       const posts = await this.publishTeams(interaction, result);
       if (!posts) {
         await interaction.followUp({
-          content:
-            'Could not post the teams in this channel, so they are not confirmed. Check that the bot is allowed to send messages and embeds here, then try again.',
+          content: t().result.postFailed,
           ephemeral: true,
         });
         return;
@@ -210,7 +210,7 @@ export class BalanceManagerCommand {
     const lastGame = this.sessionStore.getLastGame(messageId);
     if (!lastGame || (choice && lastGame.panelMessageId !== messageId)) {
       await interaction.reply({
-        content: 'Only the last confirmed game can be undone.',
+        content: t().result.onlyLastUndo,
         ephemeral: true,
       });
       return;
@@ -334,7 +334,10 @@ export class BalanceManagerCommand {
     } catch (error) {
       if (cancellation.signal.aborted) return;
       if (!(error instanceof InvalidBalancerInputError)) throw error;
-      await interaction.followUp({ content: error.message, ephemeral: true });
+      await interaction.followUp({
+        content: t().balancerIssue(error.issue),
+        ephemeral: true,
+      });
     } finally {
       if (this.running.get(messageId) === cancellation) {
         this.running.delete(messageId);

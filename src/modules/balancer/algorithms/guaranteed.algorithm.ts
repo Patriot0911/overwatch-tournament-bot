@@ -22,8 +22,6 @@ const MAX_LINEUPS = 10;
  */
 export class GuaranteedAlgorithm implements BalancerAlgorithm {
   readonly name = 'guaranteed';
-  readonly description =
-    'Always finds teams if any exist and rotates who plays; balance comes second.';
   readonly isRandomized = true;
 
   private readonly balancer = new SimulatedAnnealingAlgorithm({

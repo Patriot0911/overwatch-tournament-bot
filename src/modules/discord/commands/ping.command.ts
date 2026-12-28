@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { Repository } from 'typeorm';
 import { DiscordUser } from '../../../database/entities';
+import { inPublicLocale, t } from '../../../i18n';
 import { Command } from '../decorators/command.decorator';
 import pingMeta from './ping.meta';
 
@@ -27,6 +28,6 @@ export class PingCommand {
     );
 
     const latency = Date.now() - interaction.createdTimestamp;
-    await interaction.editReply(`Pong! Latency: ${latency}ms`);
+    await interaction.editReply(inPublicLocale(() => t().common.pong(latency)));
   }
 }

@@ -49,8 +49,6 @@ function countBenchChoices(problem: BalancingProblem): number {
  */
 export class ExhaustiveAlgorithm implements BalancerAlgorithm {
   readonly name = 'exhaustive';
-  readonly description =
-    'Checks every bench choice, split and role placement; provably optimal, only for small pools (e.g. 2 teams of 5).';
 
   supports(problem: BalancingProblem): boolean {
     const evaluations =

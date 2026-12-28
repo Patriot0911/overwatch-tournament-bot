@@ -68,8 +68,6 @@ function pickDistinctSlots(
  */
 export class SimulatedAnnealingAlgorithm implements BalancerAlgorithm {
   readonly name = 'simulated-annealing';
-  readonly description =
-    'Simulated annealing over swaps and 3-cycles, seeded from greedy; scales to any pool size.';
 
   private readonly seedAlgorithm = new GreedyAlgorithm();
   private readonly options: SimulatedAnnealingOptions;

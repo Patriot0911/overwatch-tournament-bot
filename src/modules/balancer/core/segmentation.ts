@@ -30,9 +30,12 @@ export function segmentRoles(problem: UnsegmentedProblem): RolePools {
       (player) => roleRating(player, role) !== null,
     ).length;
     if (capable < needed) {
-      throw new InvalidBalancerInputError(
-        `Not enough players who can play ${role}: need ${needed}, have ${capable}`,
-      );
+      throw new InvalidBalancerInputError({
+        code: 'not-enough-for-role',
+        role,
+        needed,
+        available: capable,
+      });
     }
   }
 
@@ -93,9 +96,7 @@ export function assignPlayers(
   slots.forEach((slot, index) => {
     const player = playerOfSlot[index];
     if (roleRating(players[player], slot.role) === null) {
-      throw new InvalidBalancerInputError(
-        "The players' role choices cannot fill every role slot together (some role is covered only by players who are needed elsewhere)",
-      );
+      throw new InvalidBalancerInputError({ code: 'roles-conflict' });
     }
     rolePools[slot.role].push(player);
     chosen.add(player);

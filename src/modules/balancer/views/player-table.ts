@@ -1,3 +1,4 @@
+import { t } from '../../../i18n';
 import { ROLES, type RankDisplay } from '../balancer.constants';
 import type { BalancerPlayerInput } from '../dto/balancer-input.schema';
 import { formatRankCell } from './rank-display';
@@ -49,7 +50,11 @@ export function buildPlayerTable(
   const names = players.map((player) =>
     truncate(codeBlockName(player.username), maxNameWidth),
   );
-  const nameWidth = Math.max(MIN_NAME_WIDTH, ...names.map(textWidth));
+  const nameHeader = t().list.playerColumn;
+  const nameWidth = Math.max(
+    MIN_NAME_WIDTH,
+    ...[nameHeader, ...names].map(textWidth),
+  );
 
   const row = (number: string, name: string, values: string[]): string =>
     [
@@ -67,7 +72,7 @@ export function buildPlayerTable(
   const lines = [
     row(
       '#',
-      'Player',
+      nameHeader,
       ROLES.map((role) => ROLE_HEADERS[role]),
     ),
   ];

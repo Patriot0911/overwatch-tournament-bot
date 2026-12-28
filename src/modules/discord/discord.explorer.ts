@@ -12,6 +12,7 @@ import {
   type ModalSubmitInteraction,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
+import { resolveLocale, runWithLocale } from '../../i18n';
 import type { AppConfig } from '../../config/config.schema';
 import { AUTOCOMPLETE_METADATA } from './decorators/autocomplete.decorator';
 import { BUTTON_METADATA } from './decorators/button.decorator';
@@ -195,7 +196,9 @@ export class DiscordExplorer implements OnModuleInit {
     }
 
     this.client.on('interactionCreate', (interaction: Interaction) =>
-      this.dispatchInteraction(interaction),
+      runWithLocale(resolveLocale(interaction.locale), () =>
+        this.dispatchInteraction(interaction),
+      ),
     );
   }
 

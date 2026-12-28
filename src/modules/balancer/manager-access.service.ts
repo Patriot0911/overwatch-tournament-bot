@@ -4,8 +4,8 @@ import {
   type MessageComponentInteraction,
   type ModalMessageModalSubmitInteraction,
 } from 'discord.js';
+import { t } from '../../i18n';
 import { BalanceListSessionStore } from './balance-list-session.store';
-import { SESSION_EXPIRED_MESSAGE } from './balancer.constants';
 import type { BalancerPlayerInput } from './dto/balancer-input.schema';
 
 type ManagerInteraction =
@@ -34,7 +34,7 @@ export class ManagerAccessService {
     const players = this.sessionStore.get(interaction.message.id);
     if (!players) {
       await interaction.reply({
-        content: SESSION_EXPIRED_MESSAGE,
+        content: t().common.sessionExpired,
         ephemeral: true,
       });
       return undefined;
@@ -42,8 +42,7 @@ export class ManagerAccessService {
 
     if (!this.canManage(interaction)) {
       await interaction.reply({
-        content:
-          'Only administrators or the owner of this balancer can manage it.',
+        content: t().common.managersOnly,
         ephemeral: true,
       });
       return undefined;
