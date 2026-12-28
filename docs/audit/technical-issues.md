@@ -9,9 +9,9 @@ Priority: **P1** broken or wrong result, **P2** blocks growth (persistence, tour
 | Id | P | Issue | Evidence | Fix |
 | --- | --- | --- | --- | --- |
 | D2 | 1 | The workflow directory is named `.github/workflows ` with a trailing space, so GitHub does not see the workflow | Confirmed name | Rename |
-| D3 | 1 | `docker-compose.yml` has `build:` and no `image:`, so `docker compose pull` never fetches the images CI pushes | Read; the server may have its own compose file | Add `image:` |
+| D3 | 1 | `deploy.yml` does not match the current setup: it still builds the removed `Dockerfile.migrate`, and the server must set `BOT_IMAGE` for `docker compose pull` to fetch the CI image | Read | Drop the `migrate` matrix entry; set `BOT_IMAGE` |
 | D4 | 2 | No lint, test or build check before deploy; only `latest` tags, so no rollback | Read | CI job, tag by commit SHA |
-| D6 | 3 | `Dockerfile.migrate` still uses `npm install` and Node 20 (end-of-life), while the bot image uses Node 24; no `engines` in `package.json` | Read | `npm ci`, Node 24, `engines` |
+| D6 | 3 | No `engines` in `package.json`: `npm test` needs Node 21+, the image uses 24 | Read | Add `engines` |
 
 ## State and data
 
@@ -55,9 +55,8 @@ Priority: **P1** broken or wrong result, **P2** blocks growth (persistence, tour
 | O4 | 3 | `balancer.constants.ts` mixes domain defaults, custom ids, Discord limits and styling | Split by concern |
 | O5 | 3 | Duplication: "session expired" reply, rank form building and parsing (three places), JSON parsing, two result renderers | Shared helpers |
 | O6 | 3 | Names: `commands/` mostly holds button and modal handlers; Add Player sits in the setup command | Rename, group by feature |
-| O7 | 3 | Entities are registered twice, differently (array and glob) | One shared list |
 | O8 | 3 | TypeScript strictness is partly off (`noImplicitAny`, `strictBindCallApply`); lint fails with 67 formatting errors, mostly `discord.explorer.ts` | Format; enable `strict` |
-| O9 | 3 | `scripts/migrate.ts`, `@Autocomplete` and `compareAlgorithms` are not used by the bot; `seed.ts` is empty | Remove or put to use |
+| O9 | 3 | `@Autocomplete` and `compareAlgorithms` are not used by the bot; `seed.ts` is empty | Remove or put to use |
 | O10 | 2 | Tests cover only the engine; none for handlers, session store or explorer | Add with O2 |
 
 ## Keep as is

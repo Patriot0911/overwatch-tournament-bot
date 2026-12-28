@@ -6,6 +6,5 @@
 !tsconfig.json
 !tsconfig.build.json
 !src
-!scripts
 **/.DS_Store
 **/.env*

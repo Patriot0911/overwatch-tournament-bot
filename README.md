@@ -3,7 +3,7 @@
 Discord-бот на NestJS + discord.js з TypeORM/PostgreSQL, за архітектурним підходом проєкту xelar-notify:
 кастомний provider для `discord.js` `Client`, реєстрація slash-команд і подій через `DiscoveryService`
 (без necord), TypeORM з явним списком entities та окремим `data-source.ts` для CLI/міграцій, ts-node
-seed-скрипт, Docker-збірка для бота та окремий one-shot контейнер для міграцій+seed.
+seed-скрипт, Docker-збірка для бота та окремий one-shot контейнер для міграцій.
 
 ## Документація
 
@@ -16,7 +16,7 @@ src/
 ├── config/            # zod-схема env + ConfigModule
 ├── database/          # TypeOrmModule, data-source.ts, entities/, migrations/
 └── modules/discord/   # Client provider, DiscoveryService-based explorer, команди, слухачі подій
-scripts/               # migrate.ts, migration-generate.ts, seed.ts
+scripts/               # migration-generate.ts, seed.ts, balancer-benchmark.ts
 ```
 
 ## Локальний запуск
@@ -70,4 +70,5 @@ test/balancer/
 docker compose up -d --build
 ```
 
-Піднімає `postgres`, one-shot `migrate` (міграції + seed) і `bot`.
+Піднімає `postgres`, one-shot `migrate` (міграції) і `bot`. `migrate` і `bot` використовують один образ;
+бот стартує лише після успішних міграцій.
