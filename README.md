@@ -5,6 +5,10 @@ Discord-бот на NestJS + discord.js з TypeORM/PostgreSQL, за архіте
 (без necord), TypeORM з явним списком entities та окремим `data-source.ts` для CLI/міграцій, ts-node
 seed-скрипт, Docker-збірка для бота та окремий one-shot контейнер для міграцій+seed.
 
+## Документація
+
+Бізнес-логіка, технічна реалізація та аудит: [docs/README.md](docs/README.md) (англійською, індекс за темами).
+
 ## Структура
 
 ```

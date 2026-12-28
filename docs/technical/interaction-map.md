@@ -1,0 +1,47 @@
+# Interaction map
+
+Handlers are in `src/modules/balancer/commands/`, views in `src/modules/balancer/views/`.
+All prefixes start with `balancer:` and are defined in `balancer.constants.ts`.
+
+## Slash commands
+
+| Command | Handler |
+| --- | --- |
+| `/setup-balancer [import-json]` | `setup-balance-list.command.ts` |
+| `/balance-teams [algorithm]` | `balance-teams.command.ts` |
+| `/ping` | `src/modules/discord/commands/ping.command.ts` |
+
+## Public message
+
+| Id | Type | Handler file |
+| --- | --- | --- |
+| `join-button`, `leave-button`, `call-manager-button` | button | `public-balancer.command.ts` |
+| `join-modal` | modal | `public-balancer.command.ts` |
+
+View: `balance-list.view.ts`.
+
+## Manager panel
+
+| Id (argument) | Type | Handler file |
+| --- | --- | --- |
+| `add-player-button`, `add-player-modal` | button, modal | `setup-balance-list.command.ts` |
+| `edit-list-button`, `edit-list-page` (page) | button | `edit-balance-list.command.ts` |
+| `edit-list-select` (page; value = list index) | select | `edit-balance-list.command.ts` |
+| `edit-player-button`, `remove-player-button` (list index) | button | `edit-balance-list.command.ts` |
+| `edit-player-modal` (list index) | modal | `edit-balance-list.command.ts` |
+| `back-button` | button | `edit-balance-list.command.ts` |
+| `balance-button`, `balance-select` | button, select | `balance-manager.command.ts` |
+| `reroll-button` (`algorithm[.mode]`) | button | `balance-manager.command.ts` |
+| `dev-button`, `copy-json-button`, `respawn-button` | button | `dev-actions.command.ts` |
+| `apply-json-button`, `apply-json-modal` | button, modal | `dev-actions.command.ts` |
+| `set-owner-button`, `set-owner-select` | button, user select | `dev-actions.command.ts` |
+| `end-session-button`, `end-session-confirm` | button | `dev-actions.command.ts` |
+
+Views: `balance-list.view.ts` (list, edit), `balance-teams.view.ts` (balance), `dev-actions.view.ts` (dev).
+
+## Standalone modals
+
+| Id (argument) | Opened by |
+| --- | --- |
+| `setup-balance-list` | `/setup-balancer import-json:true` |
+| `balance-teams` (algorithm) | `/balance-teams` |
