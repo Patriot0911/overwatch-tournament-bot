@@ -22,27 +22,105 @@ import {
   EDIT_LIST_SELECT_ID,
   EDIT_PLAYER_BUTTON_ID,
   EMBED_DESCRIPTION_LIMIT,
+  FULL_LIST_BUTTON_ID,
+  FULL_LIST_PAGE_BUTTON_ID,
   JOIN_BUTTON_ID,
   LEAVE_BUTTON_ID,
+  RANK_DISPLAY_BUTTON_ID,
   REMOVE_PLAYER_BUTTON_ID,
   ROLE_DISPLAY,
   ROLES,
+  SELECT_OPTION_TEXT_LIMIT,
+  type RankDisplay,
 } from '../balancer.constants';
 import type { BalancerPlayerInput } from '../dto/balancer-input.schema';
 import { encodePlayerRef } from '../player-ref';
 import { formatRankInput, formatRankValue } from '../rank-parser';
+import { buildPagerRow, clampPage } from './pager.view';
+import { buildPlayerTable } from './player-table';
+import { truncate } from './text';
+
+const MAX_TITLE_NAME_LENGTH = 100;
+
+const FULL_LIST_PAGE_SIZE = 50;
 
 export function buildListEmbed(
   players: BalancerPlayerInput[],
-  { ended = false }: { ended?: boolean } = {},
+  rankDisplay: RankDisplay,
 ): EmbedBuilder {
   return baseEmbed()
-    .setTitle(ended ? '⚖️ Balance list · session ended' : '⚖️ Balance list')
-    .setDescription(buildListDescription(players, ended));
+    .setTitle('⚖️ Balance list')
+    .setDescription(
+      buildListDescription(players, rankDisplay, 'Press **Join** to sign up.')
+        .text,
+    );
 }
 
-export function buildPublicButtonsRow(): ActionRowBuilder<ButtonBuilder> {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+export function buildPublicMessage(
+  players: BalancerPlayerInput[],
+  rankDisplay: RankDisplay,
+) {
+  const { hidden } = buildListDescription(players, rankDisplay);
+  return {
+    embeds: [buildListEmbed(players, rankDisplay)],
+    components: [buildPublicButtonsRow(hidden > 0)],
+  };
+}
+
+export function buildClosedMessage(
+  players: BalancerPlayerInput[],
+  rankDisplay: RankDisplay,
+) {
+  return {
+    embeds: [
+      baseEmbed()
+        .setTitle('⚖️ Balance list · session ended')
+        .setDescription(buildListDescription(players, rankDisplay).text),
+    ],
+    components: [],
+  };
+}
+
+export function buildManagerMessage(
+  players: BalancerPlayerInput[],
+  rankDisplay: RankDisplay,
+) {
+  return {
+    embeds: [buildListEmbed(players, rankDisplay)],
+    components: [buildManagerButtonsRow(players, rankDisplay)],
+  };
+}
+
+export function buildFullListMessage(
+  players: BalancerPlayerInput[],
+  rankDisplay: RankDisplay,
+  requestedPage: number,
+) {
+  const totalPages = Math.max(
+    1,
+    Math.ceil(players.length / FULL_LIST_PAGE_SIZE),
+  );
+  const page = clampPage(requestedPage, totalPages);
+  const start = page * FULL_LIST_PAGE_SIZE;
+  const { table } = buildPlayerTable(
+    players.slice(start, start + FULL_LIST_PAGE_SIZE),
+    { rankDisplay, limit: EMBED_DESCRIPTION_LIMIT, firstNumber: start + 1 },
+  );
+
+  return {
+    embeds: [
+      baseEmbed()
+        .setTitle(`⚖️ Full list · page ${page + 1} of ${totalPages}`)
+        .setDescription(table),
+    ],
+    components: [buildPagerRow(FULL_LIST_PAGE_BUTTON_ID, page, totalPages)],
+  };
+}
+
+function buildPublicButtonsRow(
+  hasHiddenPlayers: boolean,
+): ActionRowBuilder<ButtonBuilder> {
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`${JOIN_BUTTON_ID}:join`)
       .setLabel('Join')
@@ -56,10 +134,21 @@ export function buildPublicButtonsRow(): ActionRowBuilder<ButtonBuilder> {
       .setLabel('Call Manager')
       .setStyle(ButtonStyle.Secondary),
   );
+
+  if (hasHiddenPlayers) {
+    row.addComponents(
+      new ButtonBuilder()
+        .setCustomId(`${FULL_LIST_BUTTON_ID}:open`)
+        .setLabel('Show full list')
+        .setStyle(ButtonStyle.Secondary),
+    );
+  }
+  return row;
 }
 
-export function buildManagerButtonsRow(
+function buildManagerButtonsRow(
   players: BalancerPlayerInput[],
+  rankDisplay: RankDisplay,
 ): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
@@ -77,6 +166,12 @@ export function buildManagerButtonsRow(
       .setStyle(ButtonStyle.Primary)
       .setDisabled(players.length < 2),
     new ButtonBuilder()
+      .setCustomId(
+        `${RANK_DISPLAY_BUTTON_ID}:${rankDisplay === 'number' ? 'name' : 'number'}`,
+      )
+      .setLabel(rankDisplay === 'number' ? 'Show rank names' : 'Show numbers')
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
       .setCustomId(`${DEV_BUTTON_ID}:open`)
       .setLabel('Dev')
       .setEmoji('🛠️')
@@ -86,7 +181,8 @@ export function buildManagerButtonsRow(
 
 export function buildEditListComponents(
   players: BalancerPlayerInput[],
-  page: number,
+  requestedPage: number,
+  rankDisplay: RankDisplay,
 ): [
   ActionRowBuilder<StringSelectMenuBuilder>,
   ActionRowBuilder<ButtonBuilder>,
@@ -95,6 +191,8 @@ export function buildEditListComponents(
     1,
     Math.ceil(players.length / EDIT_LIST_PAGE_SIZE),
   );
+  // The list may have shrunk since the page button was rendered.
+  const page = clampPage(requestedPage, totalPages);
   const start = page * EDIT_LIST_PAGE_SIZE;
   const pagePlayers = players.slice(start, start + EDIT_LIST_PAGE_SIZE);
 
@@ -105,24 +203,18 @@ export function buildEditListComponents(
         .setPlaceholder('Select a player to edit or remove')
         .addOptions(
           pagePlayers.map((player) => ({
-            label: player.username,
-            description: player.discordId,
+            label: truncate(player.username, SELECT_OPTION_TEXT_LIMIT),
+            description: playerRanksText(player, rankDisplay),
             value: player.discordId,
           })),
         ),
     );
 
-  const navRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`${EDIT_LIST_PAGE_BUTTON_ID}:${page - 1}`)
-      .setLabel('Previous')
-      .setStyle(ButtonStyle.Secondary)
-      .setDisabled(page <= 0),
-    new ButtonBuilder()
-      .setCustomId(`${EDIT_LIST_PAGE_BUTTON_ID}:${page + 1}`)
-      .setLabel('Next')
-      .setStyle(ButtonStyle.Secondary)
-      .setDisabled(page >= totalPages - 1),
+  const navRow = buildPagerRow(
+    EDIT_LIST_PAGE_BUTTON_ID,
+    page,
+    totalPages,
+  ).addComponents(
     new ButtonBuilder()
       .setCustomId(`${BACK_BUTTON_ID}:main`)
       .setLabel('Back')
@@ -157,7 +249,7 @@ export function buildPlayerSummaryEmbed(
   player: BalancerPlayerInput,
 ): EmbedBuilder {
   return baseEmbed()
-    .setTitle(escapeMarkdown(player.username))
+    .setTitle(escapeMarkdown(truncate(player.username, MAX_TITLE_NAME_LENGTH)))
     .setDescription(
       `\`${player.discordId}\`\n\n${playerRoleLines(player).join('\n')}`,
     );
@@ -201,6 +293,20 @@ export function baseEmbed(): EmbedBuilder {
     .setImage(BALANCE_LIST_BANNER_URL);
 }
 
+function playerRanksText(
+  player: BalancerPlayerInput,
+  rankDisplay: RankDisplay,
+): string {
+  return ROLES.flatMap((role) => {
+    const rating = player[role];
+    return rating === undefined
+      ? []
+      : [
+          `${ROLE_DISPLAY[role].label} ${rankDisplay === 'number' ? rating : formatRankValue(rating)}`,
+        ];
+  }).join(' · ');
+}
+
 function playerRoleLines(player: BalancerPlayerInput): string[] {
   return ROLES.flatMap((role) => {
     const rating = player[role];
@@ -211,48 +317,38 @@ function playerRoleLines(player: BalancerPlayerInput): string[] {
   });
 }
 
-function playerBlock(player: BalancerPlayerInput, index: number): string {
-  const header = `**${index + 1}. ${escapeMarkdown(player.username)}**`;
-  return [header, ...playerRoleLines(player)].join('\n');
-}
-
 function buildListSummary(players: BalancerPlayerInput[]): string {
   const count = players.length;
   const roleCounts = ROLES.map((role) => {
-    const { emoji, label } = ROLE_DISPLAY[role];
+    const { emoji } = ROLE_DISPLAY[role];
     const capable = players.filter((player) => player[role] !== undefined);
-    return `${emoji} ${label} **${capable.length}**`;
+    return `${emoji} **${capable.length}**`;
   }).join(' · ');
 
-  return `👥 **${count}** player${count === 1 ? '' : 's'}\n${roleCounts}`;
+  return `👥 **${count}** player${count === 1 ? '' : 's'} · ${roleCounts}`;
 }
 
 // Players that do not fit into the embed are still in the list, only hidden.
 function buildListDescription(
   players: BalancerPlayerInput[],
-  ended: boolean,
-): string {
+  rankDisplay: RankDisplay,
+  emptyHint = '',
+): { text: string; hidden: number } {
   const summary = buildListSummary(players);
   if (players.length === 0) {
-    return ended
-      ? `${summary}\n\n*The session ended with no players.*`
-      : `${summary}\n\n*No players yet. Press **Join** to sign up.*`;
+    return {
+      text: `${summary}\n\n*${emptyHint ? `No players yet. ${emptyHint}` : 'No players.'}*`,
+      hidden: 0,
+    };
   }
 
   const moreNoteReserve = 60;
-  let description = summary;
-  let shown = 0;
+  const { table, shown } = buildPlayerTable(players, {
+    rankDisplay,
+    limit: EMBED_DESCRIPTION_LIMIT - summary.length - moreNoteReserve,
+  });
+  const hidden = players.length - shown;
+  const note = hidden > 0 ? `\n*…and ${hidden} more player(s)*` : '';
 
-  for (const [index, player] of players.entries()) {
-    const next = `${description}\n${playerBlock(player, index)}`;
-    if (next.length > EMBED_DESCRIPTION_LIMIT - moreNoteReserve) break;
-    description = next;
-    shown++;
-  }
-
-  if (shown < players.length) {
-    description += `\n\n*…and ${players.length - shown} more player(s)*`;
-  }
-
-  return description;
+  return { text: `${summary}\n${table}${note}`, hidden };
 }

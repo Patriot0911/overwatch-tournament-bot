@@ -4,6 +4,7 @@ import {
   ButtonStyle,
   StringSelectMenuBuilder,
   escapeMarkdown,
+  type APIEmbedField,
   type EmbedBuilder,
 } from 'discord.js';
 import {
@@ -15,15 +16,22 @@ import {
   BACK_BUTTON_ID,
   BALANCE_BUTTON_ID,
   BALANCE_SELECT_ID,
+  EMBED_FIELD_COUNT_LIMIT,
+  EMBED_FIELD_VALUE_LIMIT,
+  EMBED_TOTAL_LIMIT,
   REROLL_BUTTON_ID,
   ROLE_DISPLAY,
+  SELECT_OPTION_TEXT_LIMIT,
   VARIETY_LEVELS,
   type AlgorithmName,
+  type RankDisplay,
 } from '../balancer.constants';
 import type { TeamPlan } from '../core/problem';
 import type { BalancedTeams } from '../interfaces/balanced-teams.interface';
-import { formatRankValue } from '../rank-parser';
+import type { BalancerPlayerInput } from '../dto/balancer-input.schema';
 import { baseEmbed } from './balance-list.view';
+import { formatRankCell } from './rank-display';
+import { truncate } from './text';
 
 const MODE_DISPLAY: Record<BalanceMode, { emoji: string; label: string }> = {
   accurate: { emoji: '🎯', label: 'Accurate' },
@@ -31,8 +39,7 @@ const MODE_DISPLAY: Record<BalanceMode, { emoji: string; label: string }> = {
   wide: { emoji: '🎲', label: 'Wide' },
 };
 
-const SELECT_DESCRIPTION_LIMIT = 100;
-const EMBED_FIELD_VALUE_LIMIT = 1024;
+const MAX_RESULT_NAME_LENGTH = 20;
 
 export interface AlgorithmOption {
   name: AlgorithmName;
@@ -47,10 +54,6 @@ function algorithmLabel(name: AlgorithmName): string {
 
 function percent(factor: number): string {
   return `${Math.round(factor * 100)}%`;
-}
-
-function truncate(text: string, limit: number): string {
-  return text.length <= limit ? text : `${text.slice(0, limit - 1)}…`;
 }
 
 export function buildBalanceChooserEmbed(
@@ -97,7 +100,7 @@ export function buildBalanceChooserComponents(
           mode === 'accurate'
             ? description
             : `Random pick among distinct splits up to ${percent(VARIETY_LEVELS[mode])} off the best`,
-          SELECT_DESCRIPTION_LIMIT,
+          SELECT_OPTION_TEXT_LIMIT,
         ),
         value: encodeChoice({ algorithm: name, mode }),
         emoji: MODE_DISPLAY[mode].emoji,
@@ -119,6 +122,7 @@ export function buildBalanceChooserComponents(
 export function buildBalanceResultEmbed(
   result: BalancedTeams,
   choice: BalanceChoice,
+  rankDisplay: RankDisplay,
 ): EmbedBuilder {
   const { metrics, variety } = result;
   const mode = MODE_DISPLAY[choice.mode];
@@ -139,35 +143,61 @@ export function buildBalanceResultEmbed(
     }
   }
 
-  const embed = baseEmbed()
-    .setTitle('⚖️ Balanced teams')
-    .setDescription(lines.join('\n'))
-    .addFields(
-      result.teams.map((team, index) => ({
-        name: `🏁 Team ${index + 1} · ${Math.round(team.totalRating)}`,
-        value: team.slots
-          .map(
-            (slot) =>
-              `${ROLE_DISPLAY[slot.role].emoji} **${escapeMarkdown(slot.player.username)}** · ${formatRankValue(slot.rating)}`,
-          )
-          .join('\n'),
-        inline: true,
-      })),
-    );
+  const embed = baseEmbed().setTitle('⚖️ Balanced teams');
 
-  if (result.bench.length > 0) {
-    embed.addFields({
-      name: `🪑 Bench · ${result.bench.length}`,
-      value: truncate(
-        result.bench
-          .map((player) => escapeMarkdown(player.username))
-          .join(', '),
-        EMBED_FIELD_VALUE_LIMIT,
-      ),
-    });
+  const benchFields: APIEmbedField[] =
+    result.bench.length === 0
+      ? []
+      : [
+          {
+            name: `🪑 Bench · ${result.bench.length}`,
+            value: truncate(
+              result.bench.map((player) => displayName(player)).join(', '),
+              EMBED_FIELD_VALUE_LIMIT,
+            ),
+          },
+        ];
+  const teamFields = result.teams.map((team, index) => ({
+    name: `🏁 Team ${index + 1} · ${Math.round(team.totalRating)}`,
+    value: truncate(
+      team.slots
+        .map(
+          (slot) =>
+            `${ROLE_DISPLAY[slot.role].emoji} \`${formatRankCell(slot.rating, rankDisplay)}\` ${displayName(slot.player)}`,
+        )
+        .join('\n'),
+      EMBED_FIELD_VALUE_LIMIT,
+    ),
+    inline: true,
+  }));
+
+  const hiddenNoteReserve = 100;
+  let budget = EMBED_TOTAL_LIMIT - lines.join('\n').length - hiddenNoteReserve;
+  for (const field of benchFields) budget -= fieldLength(field);
+
+  const shown: APIEmbedField[] = [];
+  for (const field of teamFields) {
+    budget -= fieldLength(field);
+    const slotsLeft =
+      EMBED_FIELD_COUNT_LIMIT - benchFields.length - shown.length;
+    if (budget < 0 || slotsLeft === 0) break;
+    shown.push(field);
   }
 
-  return embed;
+  const hidden = teamFields.length - shown.length;
+  if (hidden > 0) lines.push(`⚠️ *${hidden} more team(s) do not fit here.*`);
+
+  return embed
+    .setDescription(lines.join('\n'))
+    .addFields(...shown, ...benchFields);
+}
+
+function displayName(player: BalancerPlayerInput): string {
+  return escapeMarkdown(truncate(player.username, MAX_RESULT_NAME_LENGTH));
+}
+
+function fieldLength(field: APIEmbedField): number {
+  return field.name.length + field.value.length;
 }
 
 export function buildBalanceResultRow(

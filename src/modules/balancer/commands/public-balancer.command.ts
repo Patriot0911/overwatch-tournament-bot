@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
   ModalBuilder,
-  PermissionFlagsBits,
   type ButtonInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
@@ -10,6 +9,9 @@ import { ModalSubmit } from '../../discord/decorators/modal.decorator';
 import { BalanceListSessionStore } from '../balance-list-session.store';
 import {
   CALL_MANAGER_BUTTON_ID,
+  FORM_REJECTED_MESSAGE,
+  FULL_LIST_BUTTON_ID,
+  FULL_LIST_PAGE_BUTTON_ID,
   JOIN_BUTTON_ID,
   JOIN_MODAL_ID,
   LEAVE_BUTTON_ID,
@@ -21,19 +23,24 @@ import {
 import {
   balancerPlayerInputSchema,
   emptyToUndefined,
-  formatZodIssues,
 } from '../dto/balancer-input.schema';
+import { ManagerAccessService } from '../manager-access.service';
 import {
-  buildListEmbed,
-  buildManagerButtonsRow,
-  buildPublicButtonsRow,
+  buildFullListMessage,
+  buildManagerMessage,
+  buildPublicMessage,
   buildRankInputRow,
 } from '../views/balance-list.view';
+import { IssueReportCommand } from './issue-report.command';
 
-/** Controls of the public balancer message: Join, Leave and Call Manager. */
+/** Controls of the public balancer message: Join, Leave, full list and Call Manager. */
 @Injectable()
 export class PublicBalancerCommand {
-  constructor(private readonly sessionStore: BalanceListSessionStore) {}
+  constructor(
+    private readonly sessionStore: BalanceListSessionStore,
+    private readonly access: ManagerAccessService,
+    private readonly issueReport: IssueReportCommand,
+  ) {}
 
   @ButtonClick(JOIN_BUTTON_ID)
   async handleJoinButton(interaction: ButtonInteraction): Promise<void> {
@@ -97,10 +104,11 @@ export class PublicBalancerCommand {
       ),
     });
     if (!result.success) {
-      await interaction.reply({
-        content: formatZodIssues(result.error),
-        ephemeral: true,
-      });
+      await this.issueReport.reply(
+        interaction,
+        FORM_REJECTED_MESSAGE,
+        result.error,
+      );
       return;
     }
 
@@ -108,10 +116,12 @@ export class PublicBalancerCommand {
       this.sessionStore.updatePlayer(sessionId, result.data) ??
       this.sessionStore.addPlayer(sessionId, result.data);
 
-    await interaction.update({
-      embeds: [buildListEmbed(players ?? current)],
-      components: [buildPublicButtonsRow()],
-    });
+    await interaction.update(
+      buildPublicMessage(
+        players ?? current,
+        this.sessionStore.getRankDisplay(interaction.message.id),
+      ),
+    );
   }
 
   @ButtonClick(LEAVE_BUTTON_ID)
@@ -138,46 +148,62 @@ export class PublicBalancerCommand {
       return;
     }
 
-    await interaction.update({
-      embeds: [buildListEmbed(players)],
-      components: [buildPublicButtonsRow()],
-    });
+    await interaction.update(
+      buildPublicMessage(
+        players,
+        this.sessionStore.getRankDisplay(interaction.message.id),
+      ),
+    );
   }
 
-  @ButtonClick(CALL_MANAGER_BUTTON_ID)
-  async handleCallManagerButton(interaction: ButtonInteraction): Promise<void> {
+  @ButtonClick(FULL_LIST_BUTTON_ID)
+  async handleFullListButton(interaction: ButtonInteraction): Promise<void> {
+    const message = await this.fullListPage(interaction, 0);
+    if (!message) return;
+
+    await interaction.reply({ ...message, ephemeral: true });
+    const reply = await interaction.fetchReply();
+    this.sessionStore.linkMessage(reply.id, interaction.message.id);
+  }
+
+  @ButtonClick(FULL_LIST_PAGE_BUTTON_ID)
+  async handleFullListPage(interaction: ButtonInteraction): Promise<void> {
+    const page = Number(interaction.customId.split(':').pop());
+    const message = await this.fullListPage(interaction, page);
+    if (message) await interaction.update(message);
+  }
+
+  private async fullListPage(interaction: ButtonInteraction, page: number) {
     const players = this.sessionStore.get(interaction.message.id);
     if (!players) {
       await interaction.reply({
         content: SESSION_EXPIRED_MESSAGE,
         ephemeral: true,
       });
-      return;
+      return undefined;
     }
 
-    const isAdmin = interaction.memberPermissions?.has(
-      PermissionFlagsBits.Administrator,
+    return buildFullListMessage(
+      players,
+      this.sessionStore.getRankDisplay(interaction.message.id),
+      page,
     );
-    const isOwner = this.sessionStore.isOwner(
-      interaction.message.id,
-      interaction.user.id,
-    );
-    if (!isAdmin && !isOwner) {
-      await interaction.reply({
-        content:
-          'Only administrators or the person who set up this balancer can manage it.',
-        ephemeral: true,
-      });
-      return;
-    }
+  }
+
+  @ButtonClick(CALL_MANAGER_BUTTON_ID)
+  async handleCallManagerButton(interaction: ButtonInteraction): Promise<void> {
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
 
     await interaction.reply({
-      embeds: [buildListEmbed(players)],
-      components: [buildManagerButtonsRow(players)],
+      ...buildManagerMessage(
+        players,
+        this.sessionStore.getRankDisplay(interaction.message.id),
+      ),
       ephemeral: true,
     });
 
     const managerMessage = await interaction.fetchReply();
-    this.sessionStore.linkManager(managerMessage.id, interaction.message.id);
+    this.sessionStore.linkMessage(managerMessage.id, interaction.message.id);
   }
 }

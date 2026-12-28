@@ -6,19 +6,19 @@ import type {
 } from 'discord.js';
 import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { SelectMenu } from '../../discord/decorators/select-menu.decorator';
-import { parseChoice, type BalanceChoice } from '../balance-choice';
 import { BalanceListSessionStore } from '../balance-list-session.store';
+import { parseChoice, type BalanceChoice } from '../balance-choice';
 import {
   BALANCE_BUTTON_ID,
   BALANCE_SELECT_ID,
   REROLL_BUTTON_ID,
-  SESSION_EXPIRED_MESSAGE,
   VARIETY_LEVELS,
 } from '../balancer.constants';
 import {
   BalancerService,
   InvalidBalancerInputError,
 } from '../balancer.service';
+import { ManagerAccessService } from '../manager-access.service';
 import type { BalancedTeams } from '../interfaces/balanced-teams.interface';
 import {
   buildBalanceChooserComponents,
@@ -32,19 +32,14 @@ import {
 export class BalanceManagerCommand {
   constructor(
     private readonly sessionStore: BalanceListSessionStore,
+    private readonly access: ManagerAccessService,
     private readonly balancerService: BalancerService,
   ) {}
 
   @ButtonClick(BALANCE_BUTTON_ID)
   async handleBalanceButton(interaction: ButtonInteraction): Promise<void> {
-    const players = this.sessionStore.get(interaction.message.id);
-    if (!players) {
-      await interaction.reply({
-        content: SESSION_EXPIRED_MESSAGE,
-        ephemeral: true,
-      });
-      return;
-    }
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
 
     await interaction.update({
       embeds: [
@@ -95,14 +90,8 @@ export class BalanceManagerCommand {
     interaction: MessageComponentInteraction,
     choice: BalanceChoice,
   ): Promise<void> {
-    const players = this.sessionStore.get(interaction.message.id);
-    if (!players) {
-      await interaction.reply({
-        content: SESSION_EXPIRED_MESSAGE,
-        ephemeral: true,
-      });
-      return;
-    }
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
 
     // Exhaustive search can take a couple of seconds: acknowledge first.
     await interaction.deferUpdate();
@@ -125,7 +114,13 @@ export class BalanceManagerCommand {
     }
 
     await interaction.editReply({
-      embeds: [buildBalanceResultEmbed(result, choice)],
+      embeds: [
+        buildBalanceResultEmbed(
+          result,
+          choice,
+          this.sessionStore.getRankDisplay(interaction.message.id),
+        ),
+      ],
       components: [buildBalanceResultRow(choice)],
     });
   }

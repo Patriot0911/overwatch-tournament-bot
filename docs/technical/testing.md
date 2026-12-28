@@ -2,7 +2,7 @@
 
 `npm test` runs `node:test` through ts-node without type checking. About 1000 tests, 40 s. The glob in the script needs Node 21+.
 
-Only the engine, schemas, rank parser, player editing and part of the result view are covered. Other handlers, the explorer and the database have no tests.
+Only the engine, schemas, rank parser, player editing, manager access and views are covered. The explorer, the database and the successful paths of most other handlers have no tests.
 
 | File in `test/balancer/` | Covers |
 | --- | --- |
@@ -11,6 +11,8 @@ Only the engine, schemas, rank parser, player editing and part of the result vie
 | `rank-parser.spec.ts` | Rank parsing and formatting |
 | `core.spec.ts` | Hungarian, RNG, problem, scoring, canonical key |
 | `player-editing.spec.ts` | Join, Leave, Edit and Remove handlers with fake interactions |
+| `manager-access.spec.ts` | Every panel handler refuses former owners and ended sessions |
+| `views.spec.ts` | Player table, Discord limits, validation reports, error reply |
 | `variety.spec.ts` | Varied / Wide against a brute-force oracle |
 | `bench.spec.ts` | Team planning, who sits out, embed size for 4-8 teams |
 | `properties.spec.ts` | Random pools and metamorphic properties |

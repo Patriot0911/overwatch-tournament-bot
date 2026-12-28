@@ -66,6 +66,24 @@ export function formatRankValue(value: number): string {
   return `${capitalize(OVERWATCH_RANK_TIERS[0])} ${DIVISIONS_PER_TIER}`;
 }
 
+const SHORT_TIER_NAMES: Record<OverwatchRankTier, string> = {
+  bronze: 'B',
+  silver: 'S',
+  gold: 'G',
+  platinum: 'P',
+  emerald: 'E',
+  diamond: 'D',
+  master: 'M',
+  grandmaster: 'GM',
+};
+
+/** At most three characters: "G3", "GM1", "CH" for Champion. */
+export function formatRankShort(value: number): string {
+  const [tier, division] = formatRankValue(value).toLowerCase().split(' ');
+  if (division === undefined) return 'CH';
+  return `${SHORT_TIER_NAMES[tier as OverwatchRankTier]}${division}`;
+}
+
 function parseRankName(text: string): number | null {
   const normalized = text
     .toLowerCase()

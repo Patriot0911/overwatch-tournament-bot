@@ -1,4 +1,5 @@
 import { z, type ZodError } from 'zod';
+import { encodePlayerRef } from '../player-ref';
 import { parseRankValue } from '../rank-parser';
 
 const rankValueSchema = z
@@ -16,6 +17,9 @@ const rankValueSchema = z
     return parsed;
   });
 
+// A Discord custom id holds 100 characters, including the handler prefix.
+const MAX_PLAYER_REF_LENGTH = 64;
+
 /** Omitted or null means the player does not play that role at all. */
 const roleRatingSchema = rankValueSchema
   .nullish()
@@ -23,7 +27,12 @@ const roleRatingSchema = rankValueSchema
 
 export const balancerPlayerInputSchema = z
   .object({
-    discordId: z.string().min(1),
+    discordId: z
+      .string()
+      .min(1)
+      .refine((id) => encodePlayerRef(id).length <= MAX_PLAYER_REF_LENGTH, {
+        message: 'discordId is too long',
+      }),
     username: z.string().min(1),
     tank: roleRatingSchema,
     damage: roleRatingSchema,
@@ -58,10 +67,15 @@ export const balancerInputSchema = z
 export type BalancerPlayerInput = z.infer<typeof balancerPlayerInputSchema>;
 export type BalancerInput = z.infer<typeof balancerInputSchema>;
 
-export function formatZodIssues(error: ZodError): string {
-  return error.issues
-    .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-    .join('; ');
+const MAX_ISSUE_LENGTH = 200;
+
+export function zodIssueLines(error: ZodError): string[] {
+  return error.issues.map(({ path, message }) =>
+    (path.length > 0 ? `${path.join('.')}: ${message}` : message).slice(
+      0,
+      MAX_ISSUE_LENGTH,
+    ),
+  );
 }
 
 export function emptyToUndefined(text: string): string | undefined {

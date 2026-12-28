@@ -23,7 +23,7 @@ Files: `src/modules/discord/`. For concrete ids see [interaction-map.md](interac
 - Custom id format is `<prefix>:<argument>`. The prefix is everything before the **last** colon, so an id must always end with `:<argument>`, and the argument cannot contain a colon.
 - Two handlers with the same key: the last one silently wins.
 - An unknown id is ignored without a log or reply.
-- An error in an interaction handler is logged; the user gets no message from the bot. Event listeners have no error handling.
+- An error in an interaction handler is logged and the user gets a private generic message (`interaction-error.ts`). Event listeners have no error handling.
 
 ## Adding a handler
 

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { BalanceListSessionStore } from '../../src/modules/balancer/balance-list-session.store';
 import { EditBalanceListCommand } from '../../src/modules/balancer/commands/edit-balance-list.command';
+import { IssueReportCommand } from '../../src/modules/balancer/commands/issue-report.command';
 import { PublicBalancerCommand } from '../../src/modules/balancer/commands/public-balancer.command';
+import { ManagerAccessService } from '../../src/modules/balancer/manager-access.service';
 import type { BalancerPlayerInput } from '../../src/modules/balancer/dto/balancer-input.schema';
 
 const PUBLIC_ID = 'public-message';
@@ -54,7 +56,7 @@ describe('editing players from the manager panel', () => {
 
   const start = (players: BalancerPlayerInput[]) => {
     store.set(PUBLIC_ID, players, 'manager');
-    store.linkManager(PANEL_ID, PUBLIC_ID);
+    store.linkMessage(PANEL_ID, PUBLIC_ID);
   };
   const ids = () => store.get(PUBLIC_ID)!.map((p) => p.discordId);
   const leave = (discordId: string) =>
@@ -100,8 +102,9 @@ describe('editing players from the manager panel', () => {
 
   beforeEach(() => {
     store = new BalanceListSessionStore();
-    edit = new EditBalanceListCommand(store);
-    join = new PublicBalancerCommand(store);
+    const access = new ManagerAccessService(store);
+    edit = new EditBalanceListCommand(store, access, new IssueReportCommand());
+    join = new PublicBalancerCommand(store, access, new IssueReportCommand());
   });
 
   it('removes the selected player after an earlier one left', async () => {

@@ -20,6 +20,7 @@ import { DISCORD_EVENT_METADATA } from './decorators/discord-event.decorator';
 import { MODAL_METADATA } from './decorators/modal.decorator';
 import { SELECT_MENU_METADATA } from './decorators/select-menu.decorator';
 import { DISCORD_CLIENT } from './discord.constants';
+import { replyWithError } from './interaction-error';
 
 @Injectable()
 export class DiscordExplorer implements OnModuleInit {
@@ -183,11 +184,25 @@ export class DiscordExplorer implements OnModuleInit {
     }
   }
 
-  private runHandler<T>(handler: ((interaction: T) => Promise<void>) | undefined, interaction: T, id: string): void {
+  private runHandler<T extends Interaction>(
+    handler: ((interaction: T) => Promise<void>) | undefined,
+    interaction: T,
+    id: string,
+  ): void {
     if (!handler) return;
 
-    handler(interaction).catch((error: unknown) => {
-      this.logger.error(`Interaction handler "${id}" failed`, error instanceof Error ? error.stack : String(error));
+    handler(interaction).catch(async (error: unknown) => {
+      this.logger.error(
+        `Interaction handler "${id}" failed`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      try {
+        await replyWithError(interaction);
+      } catch (replyError) {
+        this.logger.warn(
+          `Could not report the error to the user: ${String(replyError)}`,
+        );
+      }
     });
   }
 }

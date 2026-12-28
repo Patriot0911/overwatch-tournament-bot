@@ -16,35 +16,46 @@ import {
   EDIT_LIST_SELECT_ID,
   EDIT_PLAYER_BUTTON_ID,
   EDIT_PLAYER_MODAL_ID,
+  FORM_REJECTED_MESSAGE,
+  MODAL_TITLE_LIMIT,
   PLAYER_FORM_FIELD_DAMAGE,
   PLAYER_FORM_FIELD_SUPPORT,
   PLAYER_FORM_FIELD_TANK,
+  RANK_DISPLAY_BUTTON_ID,
   REMOVE_PLAYER_BUTTON_ID,
 } from '../balancer.constants';
 import {
   balancerPlayerInputSchema,
+  type BalancerPlayerInput,
   emptyToUndefined,
-  formatZodIssues,
 } from '../dto/balancer-input.schema';
 import { refreshPublicList } from '../balance-list.publisher';
+import { ManagerAccessService } from '../manager-access.service';
 import { encodePlayerRef, parsePlayerRef } from '../player-ref';
 import {
   buildEditListComponents,
   buildListEmbed,
-  buildManagerButtonsRow,
+  buildManagerMessage,
   buildPlayerActionsRow,
   buildPlayerSummaryEmbed,
   buildRankInputRow,
 } from '../views/balance-list.view';
+import { truncate } from '../views/text';
+import { IssueReportCommand } from './issue-report.command';
 
 @Injectable()
 export class EditBalanceListCommand {
-  constructor(private readonly sessionStore: BalanceListSessionStore) {}
+  constructor(
+    private readonly sessionStore: BalanceListSessionStore,
+    private readonly access: ManagerAccessService,
+    private readonly issueReport: IssueReportCommand,
+  ) {}
 
   @ButtonClick(EDIT_LIST_BUTTON_ID)
   async handleEditListButton(interaction: ButtonInteraction): Promise<void> {
-    const players = this.sessionStore.get(interaction.message.id);
-    if (!players?.length) {
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
+    if (players.length === 0) {
       await interaction.reply({
         content: 'The list is empty.',
         ephemeral: true,
@@ -52,9 +63,12 @@ export class EditBalanceListCommand {
       return;
     }
 
+    const rankDisplay = this.sessionStore.getRankDisplay(
+      interaction.message.id,
+    );
     await interaction.update({
-      embeds: [buildListEmbed(players)],
-      components: buildEditListComponents(players, 0),
+      embeds: [buildListEmbed(players, rankDisplay)],
+      components: buildEditListComponents(players, 0, rankDisplay),
     });
   }
 
@@ -62,12 +76,22 @@ export class EditBalanceListCommand {
   async handleEditListPageButton(
     interaction: ButtonInteraction,
   ): Promise<void> {
-    const page = Number(interaction.customId.split(':').pop());
-    const players = this.sessionStore.get(interaction.message.id) ?? [];
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
 
+    if (players.length === 0) {
+      await this.showMainPanel(interaction, players);
+      return;
+    }
+
+    const page = Number(interaction.customId.split(':').pop());
+
+    const rankDisplay = this.sessionStore.getRankDisplay(
+      interaction.message.id,
+    );
     await interaction.update({
-      embeds: [buildListEmbed(players)],
-      components: buildEditListComponents(players, page),
+      embeds: [buildListEmbed(players, rankDisplay)],
+      components: buildEditListComponents(players, page, rankDisplay),
     });
   }
 
@@ -76,6 +100,7 @@ export class EditBalanceListCommand {
     interaction: AnySelectMenuInteraction,
   ): Promise<void> {
     if (!interaction.isStringSelectMenu()) return;
+    if (!(await this.access.authorize(interaction))) return;
 
     const player = this.sessionStore.getPlayer(
       interaction.message.id,
@@ -97,6 +122,8 @@ export class EditBalanceListCommand {
 
   @ButtonClick(EDIT_PLAYER_BUTTON_ID)
   async handleEditPlayerButton(interaction: ButtonInteraction): Promise<void> {
+    if (!(await this.access.authorize(interaction))) return;
+
     const player = this.sessionStore.getPlayer(
       interaction.message.id,
       parsePlayerRef(interaction.customId),
@@ -113,7 +140,7 @@ export class EditBalanceListCommand {
       .setCustomId(
         `${EDIT_PLAYER_MODAL_ID}:${encodePlayerRef(player.discordId)}`,
       )
-      .setTitle(`Edit ranks: ${player.username}`)
+      .setTitle(truncate(`Edit ranks: ${player.username}`, MODAL_TITLE_LIMIT))
       .addComponents(
         buildRankInputRow(PLAYER_FORM_FIELD_TANK, 'Tank', player.tank),
         buildRankInputRow(PLAYER_FORM_FIELD_DAMAGE, 'Damage', player.damage),
@@ -128,6 +155,7 @@ export class EditBalanceListCommand {
     interaction: ModalSubmitInteraction,
   ): Promise<void> {
     if (!interaction.isFromMessage()) return;
+    if (!(await this.access.authorize(interaction))) return;
 
     const sessionId = interaction.message.id;
     const current = this.sessionStore.getPlayer(
@@ -157,10 +185,11 @@ export class EditBalanceListCommand {
 
     const result = balancerPlayerInputSchema.safeParse(candidate);
     if (!result.success) {
-      await interaction.reply({
-        content: formatZodIssues(result.error),
-        ephemeral: true,
-      });
+      await this.issueReport.reply(
+        interaction,
+        FORM_REJECTED_MESSAGE,
+        result.error,
+      );
       return;
     }
 
@@ -173,14 +202,17 @@ export class EditBalanceListCommand {
       return;
     }
 
-    await interaction.update({
-      embeds: [buildListEmbed(players)],
-      components: [buildManagerButtonsRow(players)],
-    });
+    await interaction.update(
+      buildManagerMessage(
+        players,
+        this.sessionStore.getRankDisplay(interaction.message.id),
+      ),
+    );
     await refreshPublicList(
       interaction,
-      this.sessionStore.resolve(sessionId),
+      this.sessionStore.resolve(interaction.message.id),
       players,
+      this.sessionStore.getRankDisplay(interaction.message.id),
     );
   }
 
@@ -188,6 +220,8 @@ export class EditBalanceListCommand {
   async handleRemovePlayerButton(
     interaction: ButtonInteraction,
   ): Promise<void> {
+    if (!(await this.access.authorize(interaction))) return;
+
     const players = this.sessionStore.removePlayer(
       interaction.message.id,
       parsePlayerRef(interaction.customId),
@@ -200,24 +234,57 @@ export class EditBalanceListCommand {
       return;
     }
 
-    await interaction.update({
-      embeds: [buildListEmbed(players)],
-      components: [buildManagerButtonsRow(players)],
-    });
+    await interaction.update(
+      buildManagerMessage(
+        players,
+        this.sessionStore.getRankDisplay(interaction.message.id),
+      ),
+    );
     await refreshPublicList(
       interaction,
       this.sessionStore.resolve(interaction.message.id),
       players,
+      this.sessionStore.getRankDisplay(interaction.message.id),
     );
   }
 
   @ButtonClick(BACK_BUTTON_ID)
   async handleBackButton(interaction: ButtonInteraction): Promise<void> {
-    const players = this.sessionStore.get(interaction.message.id) ?? [];
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
 
-    await interaction.update({
-      embeds: [buildListEmbed(players)],
-      components: [buildManagerButtonsRow(players)],
-    });
+    await this.showMainPanel(interaction, players);
+  }
+
+  @ButtonClick(RANK_DISPLAY_BUTTON_ID)
+  async handleRankDisplayButton(interaction: ButtonInteraction): Promise<void> {
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
+
+    const messageId = interaction.message.id;
+    const rankDisplay = interaction.customId.endsWith(':name')
+      ? 'name'
+      : 'number';
+    this.sessionStore.setRankDisplay(messageId, rankDisplay);
+
+    await this.showMainPanel(interaction, players);
+    await refreshPublicList(
+      interaction,
+      this.sessionStore.resolve(messageId),
+      players,
+      rankDisplay,
+    );
+  }
+
+  private async showMainPanel(
+    interaction: ButtonInteraction,
+    players: BalancerPlayerInput[],
+  ): Promise<void> {
+    await interaction.update(
+      buildManagerMessage(
+        players,
+        this.sessionStore.getRankDisplay(interaction.message.id),
+      ),
+    );
   }
 }

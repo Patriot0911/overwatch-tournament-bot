@@ -13,7 +13,7 @@ import {
 } from '../../src/modules/balancer/balancer.service';
 import {
   balancerInputSchema,
-  formatZodIssues,
+  zodIssueLines,
 } from '../../src/modules/balancer/dto/balancer-input.schema';
 import { balancerOptionsSchema } from '../../src/modules/balancer/dto/balancer-options.schema';
 import type { BalancedTeams } from '../../src/modules/balancer/interfaces/balanced-teams.interface';
@@ -90,7 +90,7 @@ function registerScenario(scenario: Scenario): void {
         assert.equal(parsed.success, false, 'the JSON should be rejected');
         if (!parsed.success) {
           assert.match(
-            formatZodIssues(parsed.error),
+            zodIssueLines(parsed.error).join('\n'),
             new RegExp(escape(expected.schemaError!)),
           );
         }
@@ -106,7 +106,7 @@ function registerScenario(scenario: Scenario): void {
         assert.equal(parsed.success, false, 'the options should be rejected');
         if (!parsed.success) {
           assert.match(
-            formatZodIssues(parsed.error),
+            zodIssueLines(parsed.error).join('\n'),
             new RegExp(escape(expected.optionsError!)),
           );
         }

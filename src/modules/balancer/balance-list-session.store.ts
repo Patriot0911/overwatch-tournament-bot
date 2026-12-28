@@ -1,22 +1,35 @@
 import { Injectable } from '@nestjs/common';
+import { DEFAULT_RANK_DISPLAY, type RankDisplay } from './balancer.constants';
 import type { BalancerPlayerInput } from './dto/balancer-input.schema';
 
 /**
- * Lists are keyed by the id of the public balancer message. Ephemeral manager
- * messages are linked to it, so every method accepts either kind of message id.
+ * Lists are keyed by the id of the public balancer message. Ephemeral messages
+ * opened from it are linked to it, so every method accepts either message id.
  */
 @Injectable()
 export class BalanceListSessionStore {
   private readonly sessions = new Map<string, BalancerPlayerInput[]>();
   private readonly owners = new Map<string, string>();
-  private readonly managerToSession = new Map<string, string>();
+  private readonly rankDisplays = new Map<string, RankDisplay>();
+  private readonly linkedMessages = new Map<string, string>();
 
   resolve(messageId: string): string {
-    return this.managerToSession.get(messageId) ?? messageId;
+    return this.linkedMessages.get(messageId) ?? messageId;
   }
 
-  linkManager(managerMessageId: string, sessionId: string): void {
-    this.managerToSession.set(managerMessageId, sessionId);
+  /** `messageId` may itself be a linked message. */
+  linkMessage(linkedMessageId: string, messageId: string): void {
+    this.linkedMessages.set(linkedMessageId, this.resolve(messageId));
+  }
+
+  getRankDisplay(messageId: string): RankDisplay {
+    return (
+      this.rankDisplays.get(this.resolve(messageId)) ?? DEFAULT_RANK_DISPLAY
+    );
+  }
+
+  setRankDisplay(messageId: string, display: RankDisplay): void {
+    this.rankDisplays.set(this.resolve(messageId), display);
   }
 
   get(messageId: string): BalancerPlayerInput[] | undefined {
@@ -52,7 +65,7 @@ export class BalanceListSessionStore {
 
   /**
    * Re-keys a session to another public message (when the balancer is posted
-   * again), keeping its list, owner and every linked manager message.
+   * again), keeping its list, settings and every linked message.
    * False when the session no longer exists.
    */
   moveSession(messageId: string, newSessionId: string): boolean {
@@ -61,13 +74,17 @@ export class BalanceListSessionStore {
     const ownerId = this.owners.get(sessionId);
     if (!players || ownerId === undefined) return false;
 
+    const rankDisplay = this.getRankDisplay(sessionId);
+
     this.sessions.delete(sessionId);
     this.owners.delete(sessionId);
+    this.rankDisplays.delete(sessionId);
     this.set(newSessionId, players, ownerId);
+    this.setRankDisplay(newSessionId, rankDisplay);
 
-    for (const [managerId, linkedId] of this.managerToSession) {
+    for (const [linkedMessageId, linkedId] of this.linkedMessages) {
       if (linkedId === sessionId) {
-        this.managerToSession.set(managerId, newSessionId);
+        this.linkedMessages.set(linkedMessageId, newSessionId);
       }
     }
     return true;
@@ -85,7 +102,7 @@ export class BalanceListSessionStore {
     return players;
   }
 
-  /** Ends the session: forgets its list and every manager message linked to it. */
+  /** Ends the session: forgets its list, settings and linked messages. */
   remove(messageId: string): BalancerPlayerInput[] | undefined {
     const sessionId = this.resolve(messageId);
     const players = this.sessions.get(sessionId);
@@ -93,8 +110,9 @@ export class BalanceListSessionStore {
 
     this.sessions.delete(sessionId);
     this.owners.delete(sessionId);
-    for (const [managerId, linkedId] of this.managerToSession) {
-      if (linkedId === sessionId) this.managerToSession.delete(managerId);
+    this.rankDisplays.delete(sessionId);
+    for (const [linkedMessageId, linkedId] of this.linkedMessages) {
+      if (linkedId === sessionId) this.linkedMessages.delete(linkedMessageId);
     }
     return players;
   }

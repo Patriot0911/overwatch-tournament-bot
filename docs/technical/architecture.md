@@ -18,6 +18,8 @@ src/modules/balancer/
   rank-parser.ts            rank name <-> number
   balance-list-session.store.ts   in-memory sessions
   balance-list.publisher.ts       edits the public message from a panel
+  manager-access.service.ts       session and rights check for manager handlers
+  player-ref.ts             encodes a player's id into a custom id
   balance-choice.ts         encodes algorithm + mode into a custom id
   balancer.constants.ts     domain defaults, custom ids, Discord limits, styling
   commands/                 all interaction handlers (not only slash commands)
@@ -43,4 +45,6 @@ test/balancer/              see testing.md
 
 - Slash command body: `*.meta.ts`; handler: `*.command.ts`.
 - User-facing text is English, hardcoded in handlers and views. README is Ukrainian.
+- Every handler reachable from the manager panel starts with `ManagerAccessService.authorize`; add it to `manager-access.spec.ts`.
+- Views cut user-supplied text to Discord limits (`views/text.ts`).
 - Expected balancing failures throw `InvalidBalancerInputError`; handlers show its message.

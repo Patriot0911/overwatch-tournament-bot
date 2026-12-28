@@ -11,7 +11,8 @@ Files: `src/modules/balancer/dto/`, `src/modules/balancer/rank-parser.ts`. Rank 
 ]
 ```
 
-- `discordId` and `username`: non-empty strings, no maximum length or ID format check.
+- `discordId`: non-empty, at most 64 characters once URI-encoded (it goes into custom ids); the format is not checked.
+- `username`: non-empty, any length; views cut it.
 - Roles: rank name, positive integer or numeric string; `null` or absent means not played; at least one is required.
 - Unknown fields are dropped. IDs must be unique.
 - Parsed ratings are always numbers. Exports write numbers, so export → import is lossless.
@@ -38,4 +39,6 @@ All keys are optional and unknown keys are rejected. `teamCount` ≥ 2; `composi
 
 ## Helpers
 
-`formatZodIssues`, `emptyToUndefined`, `tryParseJson`, `stringifyPlayers` (one player per line), all in `balancer-input.schema.ts`.
+`zodIssueLines` (one line per problem), `emptyToUndefined`, `tryParseJson`, `stringifyPlayers` (one player per line), all in `balancer-input.schema.ts`.
+
+Handlers report schema errors through `IssueReportCommand.reply`. It pages them and keeps the last 100 multi-page reports in memory.

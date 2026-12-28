@@ -23,7 +23,9 @@ A joined player is identified by Discord ID and shown by Discord username (not s
 
 ## Public list
 
-- Shows the player count, how many can play each role, then every player with ranks.
+- Shows the player count, how many can play each role, then a table with one row per player.
+- Ratings are shown as numbers by default. A manager can switch the session to short rank names: tier letter and division (`G3` = Gold 3, `GM5` = Grandmaster 5), `CH` = Champion. `·` = does not play the role.
+- Names longer than 16 characters are cut in the table only.
 - A flex player counts once in every role they play.
 - Order is join order.
-- Players that exceed the Discord embed limit are summarised as "…and N more"; they remain in the list. With three roles each, about 34 are visible.
+- Players that exceed the Discord embed limit are summarised as "…and N more"; they remain in the list. More than 100 fit. Then a **Show full list** button appears: it opens a private copy in pages of 50, available to anyone.

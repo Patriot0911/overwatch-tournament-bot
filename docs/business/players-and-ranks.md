@@ -29,6 +29,8 @@ The step between divisions grows with the tier, so gaps at the top weigh more.
 
 ## Showing a rating
 
+Lists show numbers or short names, see [mix-session.md](mix-session.md). The player card shows both.
+
 A number between two ranks is shown as the higher one (3100 → Emerald 3). Anything above 9000 is Champion.
 
 Forms are prefilled with the rank name when the rating is exactly that rank, otherwise with the number. Saving a form unchanged never changes a rating.

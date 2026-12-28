@@ -787,10 +787,14 @@ describe('many teams (4 to 8)', () => {
         assert.equal(result.bench.length, plan.benchCount);
         assertValidResult(resolveSetup(players), result);
 
-        const embed = buildBalanceResultEmbed(result, {
-          algorithm: 'simulated-annealing',
-          mode,
-        }).toJSON();
+        const embed = buildBalanceResultEmbed(
+          result,
+          {
+            algorithm: 'simulated-annealing',
+            mode,
+          },
+          'number',
+        ).toJSON();
         const fields = embed.fields ?? [];
         assert.ok(fields.length <= 25, 'at most 25 embed fields');
         assert.ok(

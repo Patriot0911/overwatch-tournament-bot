@@ -1,8 +1,9 @@
 import type { Interaction } from 'discord.js';
+import type { RankDisplay } from './balancer.constants';
 import type { BalancerPlayerInput } from './dto/balancer-input.schema';
 import {
-  buildListEmbed,
-  buildPublicButtonsRow,
+  buildClosedMessage,
+  buildPublicMessage,
 } from './views/balance-list.view';
 
 /**
@@ -13,11 +14,12 @@ export async function refreshPublicList(
   interaction: Pick<Interaction, 'channel'>,
   publicMessageId: string,
   players: BalancerPlayerInput[],
+  rankDisplay: RankDisplay,
 ): Promise<void> {
-  await interaction.channel?.messages.edit(publicMessageId, {
-    embeds: [buildListEmbed(players)],
-    components: [buildPublicButtonsRow()],
-  });
+  await interaction.channel?.messages.edit(
+    publicMessageId,
+    buildPublicMessage(players, rankDisplay),
+  );
 }
 
 /** Closes the public message: the final list stays, its buttons go away. */
@@ -25,9 +27,10 @@ export async function closePublicList(
   interaction: Pick<Interaction, 'channel'>,
   publicMessageId: string,
   players: BalancerPlayerInput[],
+  rankDisplay: RankDisplay,
 ): Promise<void> {
-  await interaction.channel?.messages.edit(publicMessageId, {
-    embeds: [buildListEmbed(players, { ended: true })],
-    components: [],
-  });
+  await interaction.channel?.messages.edit(
+    publicMessageId,
+    buildClosedMessage(players, rankDisplay),
+  );
 }

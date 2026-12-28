@@ -87,9 +87,16 @@ export const RESPAWN_BUTTON_ID = 'balancer:respawn-button';
 export const END_SESSION_BUTTON_ID = 'balancer:end-session-button';
 export const END_SESSION_CONFIRM_BUTTON_ID = 'balancer:end-session-confirm';
 
-// Discord limits: message content, and a modal text input's prefilled value.
+// Discord limits.
 export const MESSAGE_CONTENT_LIMIT = 2000;
 export const MODAL_INPUT_VALUE_LIMIT = 4000;
+export const MODAL_TITLE_LIMIT = 45;
+export const SELECT_OPTION_TEXT_LIMIT = 100;
+export const EMBED_FIELD_VALUE_LIMIT = 1024;
+export const EMBED_FIELD_COUNT_LIMIT = 25;
+export const EMBED_TOTAL_LIMIT = 6000;
+
+export const FORM_REJECTED_MESSAGE = 'The form was not saved:';
 
 export const SESSION_EXPIRED_MESSAGE =
   'Session expired. Please run /setup-balancer again.';
@@ -113,6 +120,15 @@ export const PLAYER_FORM_FIELD_DAMAGE = 'damage';
 export const PLAYER_FORM_FIELD_SUPPORT = 'support';
 
 export const EDIT_LIST_PAGE_SIZE = 25;
+
+export const FULL_LIST_BUTTON_ID = 'balancer:full-list-button';
+export const FULL_LIST_PAGE_BUTTON_ID = 'balancer:full-list-page';
+export const RANK_DISPLAY_BUTTON_ID = 'balancer:rank-display-button';
+export const ISSUE_PAGE_BUTTON_ID = 'balancer:issue-page';
+
+/** How ratings are shown: "1200" or "G3". */
+export type RankDisplay = 'number' | 'name';
+export const DEFAULT_RANK_DISPLAY: RankDisplay = 'number';
 
 export const BALANCE_LIST_COLOR = 0xf99e1a;
 // Thin transparent strip: an embed image forces the embed to its full width.
