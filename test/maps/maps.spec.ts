@@ -41,7 +41,6 @@ describe('map pool', () => {
       const before = pool.current && modeOf(pool.current);
       const map = pool.draw();
       assert.notEqual(modeOf(map), before);
-      if (run % 10 === 9) pool.putBack(map);
       if (run % 12 === 11) break;
     }
   });
@@ -77,16 +76,6 @@ describe('map pool', () => {
 
     pool.reset();
     assert.equal(pool.size, 31);
-  });
-
-  it('takes back only the latest map', () => {
-    const pool = new MapPool();
-    const first = pool.draw();
-    const second = pool.draw();
-    pool.putBack(first);
-    assert.equal(pool.current, second);
-    pool.putBack(second);
-    assert.equal(pool.current, first);
   });
 });
 
@@ -127,12 +116,53 @@ describe('/setup-maps', () => {
     await run('handle');
   });
 
-  it('draws a map in the public message', async () => {
+  const titleOf = (message: any): string => message.embeds[0].toJSON().title;
+
+  it('posts a drawn map as a message of its own', async () => {
     const [{ method, payload }] = await run('handleRandomMap');
-    assert.equal(method, 'update');
-    assert.ok(
-      textOf(payload).includes(`## ${service.getPool('channel')!.current}`),
-    );
+    const { current } = service.poolOf('channel');
+    assert.equal(method, 'reply');
+    assert.ok(!payload.ephemeral);
+    assert.equal(titleOf(payload), `🗺️ ${current}`);
+    assert.match(textOf(edits.at(-1)), new RegExp(`Last drawn: ${current}$`));
+  });
+
+  it('/random-map needs no setup and uses the maps of its channel', async () => {
+    await run('handleModesSelect', { values: ['clash'] });
+    const anyone = { user: { id: 'anyone' } };
+
+    const [here] = await run('handleRandomMapCommand', anyone);
+    assert.match(textOf(here.payload), /Clash/);
+
+    const [elsewhere] = await run('handleRandomMapCommand', {
+      ...anyone,
+      channelId: 'other',
+    });
+    assert.equal(elsewhere.method, 'reply');
+    assert.equal(service.poolOf('other').size, 31);
+    assert.equal(service.isOpen('other'), false);
+  });
+
+  it('lets only the person who drew a map and managers replace it', async () => {
+    await run('handleRandomMapCommand');
+    const first = service.poolOf('channel').current;
+    const message = { interactionMetadata: { user: { id: 'player' } } };
+
+    const [refused] = await run('handleAnotherMap', {
+      message,
+      user: { id: 'stranger' },
+    });
+    assert.match(refused.payload.content, /Only the person who drew/);
+    assert.equal(service.poolOf('channel').current, first);
+
+    for (const id of ['player', 'owner']) {
+      const [{ method, payload }] = await run('handleAnotherMap', {
+        message,
+        user: { id },
+      });
+      assert.equal(method, 'update');
+      assert.equal(titleOf(payload), `🗺️ ${service.poolOf('channel').current}`);
+    }
   });
 
   it('filters by type, then by single maps, and updates both messages', async () => {
@@ -144,7 +174,7 @@ describe('/setup-maps', () => {
     );
 
     await run('handleModesSelect', { values: ['control', 'push'] });
-    assert.match(textOf(edits.at(-1)), /In the pool · 11/);
+    assert.match(titleOf(edits.at(-1)), /channel · 11$/);
 
     const [{ payload: details }] = await run('handleModeDetailsSelect', {
       values: ['push'],
@@ -168,7 +198,7 @@ describe('/setup-maps', () => {
     });
     assert.equal(method, 'reply');
     assert.match(payload.content, /At least one map/);
-    assert.equal(service.getPool('channel')!.size, 4);
+    assert.equal(service.poolOf('channel').size, 4);
   });
 
   const HANDLERS = [
@@ -185,7 +215,7 @@ describe('/setup-maps', () => {
       const stranger = { user: { id: 'stranger' }, values: ['push'] };
       const [refused] = await run(handler, stranger);
       assert.match(refused.payload.content, /Only administrators/);
-      assert.equal(service.getPool('channel')!.size, 31);
+      assert.equal(service.poolOf('channel').size, 31);
 
       const [allowed] = await run(handler, {
         ...stranger,
@@ -206,6 +236,6 @@ describe('/setup-maps', () => {
     await run('handle');
     assert.match(textOf(edits.at(-1)), /set up again/);
     assert.deepEqual(edits.at(-1).components, []);
-    assert.equal(service.getPool('channel')!.size, 4);
+    assert.equal(service.poolOf('channel').size, 4);
   });
 });

@@ -9,32 +9,41 @@ import {
 interface MapRandomizer {
   ownerId: string;
   message: Pick<Message, 'edit'>;
-  pool: MapPool;
 }
 
-/** Map randomizers in memory, at most one per channel. */
+/** Map pools and randomizer messages in memory, at most one per channel. */
 @Injectable()
 export class MapRandomizerService {
   private readonly logger = new Logger(MapRandomizerService.name);
   private readonly randomizers = new Map<string, MapRandomizer>();
+  private readonly pools = new Map<string, MapPool>();
 
-  getPool(channelId: string): MapPool | undefined {
-    return this.randomizers.get(channelId)?.pool;
+  /** Starts with the standard maps in a channel that has no pool yet. */
+  poolOf(channelId: string): MapPool {
+    let pool = this.pools.get(channelId);
+    if (!pool) {
+      pool = new MapPool();
+      this.pools.set(channelId, pool);
+    }
+    return pool;
+  }
+
+  isOpen(channelId: string): boolean {
+    return this.randomizers.has(channelId);
   }
 
   isOwner(channelId: string, userId: string): boolean {
     return this.randomizers.get(channelId)?.ownerId === userId;
   }
 
-  /** A randomizer that is already in the channel closes; its pool lives on. */
+  /** Replaces the randomizer message of the channel; the pool stays. */
   async open(
     channelId: string,
     ownerId: string,
-    pool: MapPool,
     message: Pick<Message, 'edit'>,
   ): Promise<void> {
     const previous = this.randomizers.get(channelId);
-    this.randomizers.set(channelId, { ownerId, message, pool });
+    this.randomizers.set(channelId, { ownerId, message });
     if (previous) {
       await this.edit(previous.message, buildClosedRandomizerMessage('moved'));
     }
@@ -44,6 +53,7 @@ export class MapRandomizerService {
     const randomizer = this.randomizers.get(channelId);
     if (!randomizer) return;
     this.randomizers.delete(channelId);
+    this.pools.delete(channelId);
     await this.edit(randomizer.message, buildClosedRandomizerMessage('closed'));
   }
 
@@ -53,7 +63,7 @@ export class MapRandomizerService {
     if (!randomizer) return;
     await this.edit(
       randomizer.message,
-      buildRandomizerMessage(randomizer.pool),
+      buildRandomizerMessage(this.poolOf(channelId)),
     );
   }
 

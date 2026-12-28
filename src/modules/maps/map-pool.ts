@@ -22,9 +22,9 @@ export class MapPool {
     return this.history[this.history.length - 1];
   }
 
-  /** Maps drawn before the current one, latest first. */
-  previous(count: number): string[] {
-    return this.history.slice(0, -1).reverse().slice(0, count);
+  /** Drawn maps, latest first. */
+  recent(count: number): string[] {
+    return this.history.slice(-count).reverse();
   }
 
   enabledIn(mode: MapMode): string[] {
@@ -78,13 +78,6 @@ export class MapPool {
     this.history.push(map);
     this.used.add(map);
     return map;
-  }
-
-  /** Takes a drawn map back; ignored when another one was drawn since. */
-  putBack(map: string): void {
-    if (this.current !== map) return;
-    this.history.pop();
-    this.used.delete(map);
   }
 
   private replace(maps: string[]): boolean {

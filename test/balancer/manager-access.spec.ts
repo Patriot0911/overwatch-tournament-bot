@@ -32,6 +32,7 @@ const PANEL_HANDLERS = {
     'handleReroll',
     'handleConfirmTeams',
     'handleUndoConfirm',
+    'handleTeamsMap',
   ],
   dev: [
     'handleDevButton',

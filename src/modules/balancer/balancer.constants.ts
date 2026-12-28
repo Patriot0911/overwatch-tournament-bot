@@ -82,6 +82,7 @@ export const BALANCE_SELECT_ID = 'balancer:balance-select';
 export const TEAM_COUNT_SELECT_ID = 'balancer:team-count-select';
 export const CONFIRM_TEAMS_BUTTON_ID = 'balancer:confirm-teams-button';
 export const UNDO_CONFIRM_BUTTON_ID = 'balancer:undo-confirm-button';
+export const TEAMS_MAP_BUTTON_ID = 'balancer:teams-map-button';
 export const REROLL_BUTTON_ID = 'balancer:reroll-button';
 
 export const DEV_BUTTON_ID = 'balancer:dev-button';

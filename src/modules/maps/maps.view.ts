@@ -8,6 +8,7 @@ import {
 import { MAP_CATALOG, MAP_MODES, modeOf, type MapMode } from './map-catalog';
 import type { MapPool } from './map-pool';
 import {
+  ANOTHER_MAP_BUTTON_ID,
   MAP_CLOSE_BUTTON_ID,
   MAP_FILTER_BUTTON_ID,
   MAP_LIST_SELECT_ID,
@@ -18,27 +19,40 @@ import {
   RANDOM_MAP_BUTTON_ID,
 } from './maps.constants';
 
-const PREVIOUS_MAPS_SHOWN = 5;
+const RECENT_MAPS_SHOWN = 5;
 
 export function formatMap(map: string): string {
   const { emoji, label } = MAP_CATALOG[modeOf(map)];
   return `**${map}** · ${emoji} ${label}`;
 }
 
+/** One drawn map, posted as a message of its own. */
+export function buildDrawnMapMessage(map: string) {
+  return {
+    embeds: [baseEmbed(`🗺️ ${map}`).setDescription(modeLabel(modeOf(map)))],
+    components: [
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`${ANOTHER_MAP_BUTTON_ID}:draw`)
+          .setLabel('Another map')
+          .setEmoji('🎲')
+          .setStyle(ButtonStyle.Secondary),
+      ),
+    ],
+  };
+}
+
 export function buildRandomizerMessage(pool: MapPool) {
-  const previous = pool.previous(PREVIOUS_MAPS_SHOWN);
+  const recent = pool.recent(RECENT_MAPS_SHOWN);
 
   return {
     embeds: [
-      baseEmbed('🗺️ Map randomizer').setDescription(
+      baseEmbed(`🗺️ Maps of this channel · ${pool.size}`).setDescription(
         [
-          pool.current
-            ? `## ${pool.current}\n${modeLabel(modeOf(pool.current))}`
-            : '*Press **Random map** to draw the first one.*',
-          ...(previous.length > 0 ? [`Before: ${previous.join(', ')}`] : []),
-          '',
-          `**In the pool · ${pool.size}**`,
           ...formatPool(pool),
+          ...(recent.length > 0
+            ? ['', `Last drawn: ${recent.join(', ')}`]
+            : []),
         ].join('\n'),
       ),
     ],
@@ -62,7 +76,7 @@ export function buildRandomizerMessage(pool: MapPool) {
 export function buildClosedRandomizerMessage(reason: 'moved' | 'closed') {
   return {
     embeds: [
-      baseEmbed('🗺️ Map randomizer · closed').setDescription(
+      baseEmbed('🗺️ Maps of this channel · closed').setDescription(
         reason === 'moved'
           ? 'It was set up again in a newer message in this channel.'
           : 'Run `/setup-maps` to open it again.',

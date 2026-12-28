@@ -7,7 +7,7 @@
 | Map | Key → value |
 | --- | --- |
 | `sessions` | public message id → session |
-| `linkedMessages` | ephemeral message id (manager panel, full list) → public message id |
+| `linkedMessages` | message id (manager panel, full list, posted teams) → public message id |
 
 A session holds:
 

@@ -48,7 +48,7 @@ They belong to the session: they apply to everyone, survive Respawn and are lost
 3. The manager picks an algorithm and a mode from one menu.
 4. The result appears in the same private panel: teams, role of each player, team totals, bench, score.
 5. Before confirming, the balancing can be repeated any number of times: **Re-roll** picks another split (Guaranteed, Varied, Wide), **Balance again** repeats a mode that is not random, which matters after the list changed. "Change algorithm" returns to the menu. A new run cancels one still in progress in the same panel.
-6. **Confirm teams** posts the teams in the channel for everyone: players with their role and rating, team totals, the bench, and a map if the channel has a [map randomizer](map-randomizer.md). It also updates priorities, see [team-balancing.md](team-balancing.md#who-sits-out). Nothing is confirmed when a player of these teams has left or dropped the assigned role, or when the bot cannot post in the channel.
+6. **Confirm teams** posts the teams in the channel for everyone: players with their role and rating, team totals, the bench, and a button that draws a [random map](map-randomizer.md). It also updates priorities, see [team-balancing.md](team-balancing.md#who-sits-out). Nothing is confirmed when a player of these teams has left or dropped the assigned role, or when the bot cannot post in the channel.
 7. **Undo confirm** takes the last confirmed game back: priorities return, the posted message says the teams are cancelled, and the result can be confirmed or re-rolled again. If the panel was closed, **Undo last game** on the Balance screen does the same. Older games cannot be undone.
 8. **Next game** makes teams with the updated priorities.
 

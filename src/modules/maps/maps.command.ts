@@ -10,9 +10,10 @@ import { ButtonClick } from '../discord/decorators/button.decorator';
 import { Command } from '../discord/decorators/command.decorator';
 import { SelectMenu } from '../discord/decorators/select-menu.decorator';
 import { MAP_MODES, type MapMode } from './map-catalog';
-import { MapPool } from './map-pool';
+import type { MapPool } from './map-pool';
 import { MapRandomizerService } from './map-randomizer.service';
 import {
+  ANOTHER_MAP_BUTTON_ID,
   MAP_CLOSE_BUTTON_ID,
   MAP_FILTER_BUTTON_ID,
   MAP_LIST_SELECT_ID,
@@ -21,8 +22,12 @@ import {
   MAP_RESET_BUTTON_ID,
   RANDOM_MAP_BUTTON_ID,
 } from './maps.constants';
-import setupMapsMeta from './maps.meta';
-import { buildMapFilterMessage, buildRandomizerMessage } from './maps.view';
+import { randomMapMeta, setupMapsMeta } from './maps.meta';
+import {
+  buildDrawnMapMessage,
+  buildMapFilterMessage,
+  buildRandomizerMessage,
+} from './maps.view';
 
 @Injectable()
 export class MapsCommand {
@@ -31,24 +36,46 @@ export class MapsCommand {
   @Command(setupMapsMeta())
   async handle(interaction: ChatInputCommandInteraction): Promise<void> {
     const { channelId, user } = interaction;
-    const pool = this.randomizers.getPool(channelId) ?? new MapPool();
-
-    await interaction.reply(buildRandomizerMessage(pool));
+    await interaction.reply(
+      buildRandomizerMessage(this.randomizers.poolOf(channelId)),
+    );
     await this.randomizers.open(
       channelId,
       user.id,
-      pool,
       await interaction.fetchReply(),
     );
   }
 
+  @Command(randomMapMeta())
+  async handleRandomMapCommand(
+    interaction: ChatInputCommandInteraction,
+  ): Promise<void> {
+    await this.postRandomMap(interaction);
+  }
+
   @ButtonClick(RANDOM_MAP_BUTTON_ID)
   async handleRandomMap(interaction: ButtonInteraction): Promise<void> {
-    const pool = await this.authorize(interaction);
-    if (!pool) return;
+    if (!(await this.authorize(interaction))) return;
 
-    pool.draw();
-    await interaction.update(buildRandomizerMessage(pool));
+    await this.postRandomMap(interaction);
+  }
+
+  @ButtonClick(ANOTHER_MAP_BUTTON_ID)
+  async handleAnotherMap(interaction: ButtonInteraction): Promise<void> {
+    const drawnBy = interaction.message.interactionMetadata?.user.id;
+    if (drawnBy !== interaction.user.id && !this.canManage(interaction)) {
+      await interaction.reply({
+        content:
+          'Only the person who drew this map, the person who set up the maps and administrators can change it.',
+        ephemeral: true,
+      });
+      return;
+    }
+
+    const { channelId } = interaction;
+    const map = this.randomizers.poolOf(channelId).draw();
+    await interaction.update(buildDrawnMapMessage(map));
+    await this.randomizers.refresh(channelId);
   }
 
   @ButtonClick(MAP_FILTER_BUTTON_ID)
@@ -135,19 +162,37 @@ export class MapsCommand {
     await this.randomizers.refresh(interaction.channelId);
   }
 
+  private async postRandomMap(
+    interaction: ChatInputCommandInteraction | ButtonInteraction,
+  ): Promise<void> {
+    const { channelId } = interaction;
+    const map = this.randomizers.poolOf(channelId).draw();
+    await interaction.reply(buildDrawnMapMessage(map));
+    await this.randomizers.refresh(channelId);
+  }
+
+  private canManage({
+    channelId,
+    user,
+    memberPermissions,
+  }: MessageComponentInteraction): boolean {
+    return (
+      memberPermissions?.has(PermissionFlagsBits.Administrator) === true ||
+      this.randomizers.isOwner(channelId, user.id)
+    );
+  }
+
   /** Undefined once the user has been told why the action is refused. */
   private async authorize(
     interaction: MessageComponentInteraction,
   ): Promise<MapPool | undefined> {
-    const { channelId, user, memberPermissions } = interaction;
-    const pool = this.randomizers.getPool(channelId);
-    const canManage =
-      memberPermissions?.has(PermissionFlagsBits.Administrator) === true ||
-      this.randomizers.isOwner(channelId, user.id);
-    if (pool && canManage) return pool;
+    const { channelId } = interaction;
+    const isOpen = this.randomizers.isOpen(channelId);
+    if (isOpen && this.canManage(interaction))
+      return this.randomizers.poolOf(channelId);
 
     await interaction.reply({
-      content: pool
+      content: isOpen
         ? 'Only administrators or the person who set up this randomizer can use it.'
         : 'This map randomizer is no longer active. Please run /setup-maps again.',
       ephemeral: true,

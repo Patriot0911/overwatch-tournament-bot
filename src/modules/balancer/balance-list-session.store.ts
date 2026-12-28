@@ -15,8 +15,6 @@ export interface ConfirmedGame {
   result: BalancedTeams;
   /** The public messages that show the teams. */
   posts: Pick<Message, 'edit'>[];
-  /** Drawn for the game when the channel has a map randomizer. */
-  map?: string;
 }
 
 interface Session {

@@ -41,7 +41,7 @@ test/balancer/              see testing.md
 
 `commands → session store, public list, chooser, worker service, views, dto`; `public list → worker service → (thread) service → algorithms → core`.
 `algorithms/` and `core/` use neither NestJS nor discord.js, but import types from `dto/` and defaults from `balancer.constants.ts`.
-`BalancerModule` imports `MapsModule` to draw a map for confirmed teams; maps know nothing about the balancer.
+`BalancerModule` imports `MapsModule` for the map button under posted teams; maps know nothing about the balancer.
 `BalancerModule` does not import `DiscordModule`: its handlers are found by scanning all providers.
 
 ## Startup

@@ -1,32 +1,39 @@
 # Map randomizer
 
-`/setup-maps` posts a public message that draws a random map for the next game. It works alone or together with a balancer in the same channel.
+Draws random maps. It does not need a balancer. Everything belongs to a **channel**: each channel has its own chosen maps and its own history.
 
-## Rules
+| Command | Purpose | Who |
+| --- | --- | --- |
+| `/random-map` | Posts one random map. Works without any setup | Everyone, unless the server restricts the command |
+| `/setup-maps` | Posts a message with the maps of the channel and buttons to draw and to choose maps | Administrators by default |
 
-- One randomizer per channel. Running the command again moves it to a new message and keeps the chosen maps and the history.
-- Only administrators and the person who set it up can use its buttons. Everyone sees the result.
-- It lives in memory: a bot restart loses it, and old messages then answer that it is no longer active.
+## Drawing
+
+- Every drawn map is a separate public message with the map and its type.
+- **Another map** under it replaces the map in the same message. The person who drew it, the person who ran `/setup-maps` and administrators can press it.
+- `/random-map`, the setup message and the button under balanced teams share the maps and history of the channel.
+
+A map is chosen like this:
+
+1. A map does not repeat until every other map of the channel has come up. A replaced map counts too.
+2. The type is drawn first, every type with the same chance, so Escort with 9 maps is not more frequent than Flashpoint with 3.
+3. The type of the previous map is avoided when another one is available.
 
 ## Choosing maps
 
-**Choose maps** opens a private screen; every change applies at once.
+A channel starts with the 31 maps of Control, Escort, Hybrid, Push and Flashpoint. Clash and Assault are not in Quick Play or Competitive, so they are off until someone ticks them.
+
+The setup message lists the maps of the channel and the last five drawn. Only administrators and the person who set it up can use its buttons. **Choose maps** opens a private screen; every change applies at once.
 
 | Control | Effect |
 | --- | --- |
 | First menu | Map types to play, several at once |
-| Second menu, then third | Single maps of one type |
-| All standard maps | Back to the starting pool |
-| Close randomizer | Ends it and removes its buttons |
+| Second menu, then third | Single maps of one type; at least one map must stay in total |
+| All standard maps | Back to the starting maps |
+| Close randomizer | Removes the buttons, and forgets the chosen maps and history |
 
-The pool starts with the 31 maps of Control, Escort, Hybrid, Push and Flashpoint. Clash and Assault are not in Quick Play or Competitive, so they are off until someone ticks them. At least one map must stay.
+Running `/setup-maps` again moves the message down and keeps the chosen maps. A bot restart loses them: the channel is back to the starting maps.
 
-## How a map is drawn
+## Under balanced teams
 
-1. A map does not repeat until every other map of the pool has come up.
-2. The type is drawn first, every type with the same chance, so Escort with 9 maps is not more frequent than Flashpoint with 3.
-3. The type of the previous map is avoided when another one is available.
-
-## Together with the balancer
-
-If the channel has a randomizer, **Confirm teams** draws a map and shows it above the teams. **Undo confirm** returns that map to the pool. Pressing **Random map** later changes only the randomizer's message, not teams that are already posted.
+The teams posted by **Confirm teams** have a **Random map** button. The map appears above the teams, and the button becomes **Another map**. Only managers of that balancer can press it, while its session is open. A map drawn elsewhere never changes posted teams.

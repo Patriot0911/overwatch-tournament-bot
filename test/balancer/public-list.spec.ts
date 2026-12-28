@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { BalancerWorkerService } from '../../src/modules/balancer/balancer-worker.service';
 import type { BalancerPlayerInput } from '../../src/modules/balancer/dto/balancer-input.schema';
 import type { BalancedTeams } from '../../src/modules/balancer/interfaces/balanced-teams.interface';
-import { MapPool } from '../../src/modules/maps/map-pool';
 import { createPanel, inlineWorker } from './helpers/panel';
 
 const PUBLIC_ID = 'public';
@@ -70,7 +69,13 @@ describe('public list updates', () => {
       followUp: record('followUp'),
       deferUpdate: record('deferUpdate'),
       editReply: record('editReply'),
-      channel: { isSendable: () => true, send: record('send') },
+      channel: {
+        isSendable: () => true,
+        send: (payload: any) => {
+          calls.push({ method: 'send', payload });
+          return Promise.resolve({ id: 'teams-post', edit: () => {} });
+        },
+      },
       ...extra,
     });
     return calls;
@@ -240,7 +245,6 @@ describe('public list updates', () => {
     const posted = calls[1].payload.embeds[0].toJSON();
     assert.deepEqual(posted.fields, shown.toJSON().fields);
     assert.match(posted.title, /Teams for the game$/);
-    assert.equal(calls[1].payload.components, undefined);
   });
 
   for (const [reason, channel] of [
@@ -299,6 +303,7 @@ describe('public list updates', () => {
         isSendable: () => true,
         send: () =>
           Promise.resolve({
+            id: 'teams-post',
             edit: (message: any) =>
               Promise.resolve(void edited.push(textOf(message))),
           }),
@@ -432,29 +437,40 @@ describe('public list updates', () => {
     assert.deepEqual(panel.store.getPriorities(PUBLIC_ID), { '1': 1 });
   });
 
-  it('draws a map for the confirmed teams and takes it back on undo', async () => {
-    const maps: string[] = [];
-    const pool = new MapPool();
-    await panel.mapRandomizers.open('channel', 'owner', pool, {
-      edit: (message: any) =>
-        Promise.resolve(void maps.push(textOf(message)) as never),
-    });
+  it('offers a map under the posted teams and lets managers change it', async () => {
+    const shown: string[] = [];
     start(12);
     await pass(300);
     await select('guaranteed.rotating');
+    const posted = (await confirm()).find(({ method }) => method === 'send')!
+      .payload.embeds[0];
+    const pool = panel.mapRandomizers.poolOf('channel');
+    assert.equal(pool.current, undefined);
+    assert.equal(posted.toJSON().description, undefined);
 
-    await confirm({ channel: null });
+    const draw = (user: string) =>
+      press((i) => panel.commands.balance.handleTeamsMap(i), {
+        message: { id: 'teams-post', embeds: [posted] },
+        user: { id: user },
+      });
+    assert.match((await draw('player'))[0].payload.content, /Only admin/);
     assert.equal(pool.current, undefined);
 
-    const calls = await confirm();
-    const map = pool.current!;
-    const posted = calls.find(({ method }) => method === 'send')!.payload;
-    assert.ok(textOf(posted).includes(`Map: **${map}**`));
-    assert.ok(maps.at(-1)!.includes(`## ${map}`));
+    // Without /setup-maps the standard maps are used.
+    const [{ payload }] = await draw('owner');
+    const first = pool.current!;
+    assert.ok(textOf(payload).includes(`Map: **${first}**`));
+    assert.deepEqual(payload.embeds[0].toJSON().fields, posted.toJSON().fields);
+    assert.deepEqual(labelsOf(payload), ['Another map']);
 
-    await undo();
-    assert.equal(pool.current, undefined);
-    assert.match(maps.at(-1)!, /draw the first one/);
+    // A randomizer opened later goes on with the same pool.
+    await panel.mapRandomizers.open('channel', 'owner', {
+      edit: (message: any) =>
+        Promise.resolve(void shown.push(textOf(message)) as never),
+    });
+    await draw('owner');
+    assert.notEqual(pool.current, first);
+    assert.ok(shown.at(-1)!.endsWith(`Last drawn: ${pool.current}, ${first}`));
   });
 
   it('adds up the priority of a player who keeps sitting out', () => {

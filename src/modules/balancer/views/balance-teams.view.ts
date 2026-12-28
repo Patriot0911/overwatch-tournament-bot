@@ -29,6 +29,7 @@ import {
   SELECT_OPTION_COUNT_LIMIT,
   SELECT_OPTION_TEXT_LIMIT,
   TEAM_COUNT_SELECT_ID,
+  TEAMS_MAP_BUTTON_ID,
   UNDO_CONFIRM_BUTTON_ID,
   VARIETY_LEVELS,
   type AlgorithmName,
@@ -324,8 +325,10 @@ export function buildBalanceResultEmbed(
 export function buildTeamsMessages(
   result: BalancedTeams,
   rankDisplay: RankDisplay,
-  map?: string,
-): { embeds: EmbedBuilder[] }[] {
+): {
+  embeds: EmbedBuilder[];
+  components: ActionRowBuilder<ButtonBuilder>[];
+}[] {
   const titleReserve = 200;
   const pages: APIEmbedField[][] = [[]];
   let budget = EMBED_TOTAL_LIMIT - titleReserve;
@@ -353,9 +356,9 @@ export function buildTeamsMessages(
             ? '⚔️ Teams for the game'
             : `⚔️ Teams for the game · ${page + 1} of ${pages.length}`,
         )
-        .setDescription(map ? `🗺️ Map: ${formatMap(map)}` : null)
         .addFields(fields),
     ],
+    components: page === 0 ? [buildTeamsMapRow('Random map')] : [],
   }));
 }
 
@@ -399,6 +402,28 @@ function fieldLength(field: APIEmbedField): number {
   return field.name.length + field.value.length;
 }
 
+/** The posted teams with a newly drawn map above them. */
+export function buildTeamsWithMap(teamsEmbeds: APIEmbed[], map: string) {
+  const [first, ...rest] = teamsEmbeds;
+  return {
+    embeds: [
+      EmbedBuilder.from(first).setDescription(`🗺️ Map: ${formatMap(map)}`),
+      ...rest,
+    ],
+    components: [buildTeamsMapRow('Another map')],
+  };
+}
+
+function buildTeamsMapRow(label: string): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${TEAMS_MAP_BUTTON_ID}:draw`)
+      .setLabel(label)
+      .setEmoji('🗺️')
+      .setStyle(ButtonStyle.Primary),
+  );
+}
+
 /** Replaces the public teams of a game that was undone. */
 export function buildCancelledTeamsMessage() {
   return {
@@ -407,6 +432,7 @@ export function buildCancelledTeamsMessage() {
         .setTitle('❌ Teams cancelled')
         .setDescription('A manager took these teams back. Wait for new ones.'),
     ],
+    components: [],
   };
 }
 
