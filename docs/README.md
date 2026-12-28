@@ -12,6 +12,7 @@ Docs describe the code as it is now; planned work does not belong here.
 | What can a manager do, and who counts as one? | [business/manager-panel.md](business/manager-panel.md) |
 | What is a player, how are ranks turned into numbers? | [business/players-and-ranks.md](business/players-and-ranks.md) |
 | How are teams formed, what is "balanced", who sits out? | [business/team-balancing.md](business/team-balancing.md) |
+| How are maps chosen and drawn? | [business/map-randomizer.md](business/map-randomizer.md) |
 
 ## Technical: how it is built
 

@@ -9,6 +9,7 @@ import {
 } from 'discord.js';
 import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { SelectMenu } from '../../discord/decorators/select-menu.decorator';
+import { MapRandomizerService } from '../../maps/map-randomizer.service';
 import { BalanceChooserService } from '../balance-chooser.service';
 import {
   BalanceListSessionStore,
@@ -59,6 +60,7 @@ export class BalanceManagerCommand {
     private readonly worker: BalancerWorkerService,
     private readonly publicList: PublicListService,
     private readonly chooser: BalanceChooserService,
+    private readonly mapRandomizers: MapRandomizerService,
   ) {}
 
   @ButtonClick(BALANCE_BUTTON_ID)
@@ -146,8 +148,11 @@ export class BalanceManagerCommand {
     if (this.publishing.has(sessionId)) return;
     this.publishing.add(sessionId);
     try {
-      const posts = await this.publishTeams(interaction, result);
+      const mapPool = this.mapRandomizers.getPool(interaction.channelId);
+      const map = mapPool?.draw();
+      const posts = await this.publishTeams(interaction, result, map);
       if (!posts) {
+        if (map) mapPool?.putBack(map);
         await interaction.followUp({
           content:
             'Could not post the teams in this channel, so they are not confirmed. Check that the bot is allowed to send messages and embeds here, then try again.',
@@ -159,6 +164,7 @@ export class BalanceManagerCommand {
         panelMessageId: messageId,
         result,
         posts,
+        map,
       });
     } finally {
       this.publishing.delete(sessionId);
@@ -167,6 +173,7 @@ export class BalanceManagerCommand {
     // A re-roll in progress still uses the old priorities.
     this.running.get(messageId)?.abort();
     this.publicList.refresh(messageId);
+    void this.mapRandomizers.refresh(interaction.channelId);
     await interaction.editReply({
       embeds: interaction.message.embeds.map((embed) =>
         buildConfirmedEmbed(embed.toJSON()),
@@ -195,6 +202,9 @@ export class BalanceManagerCommand {
     }
 
     this.sessionStore.undoLastGame(messageId);
+    if (lastGame.map) {
+      this.mapRandomizers.getPool(interaction.channelId)?.putBack(lastGame.map);
+    }
     // A run in progress still uses the priorities of the undone game.
     this.running.get(messageId)?.abort();
     this.publicList.refresh(messageId);
@@ -211,6 +221,7 @@ export class BalanceManagerCommand {
       await interaction.update(await this.chooser.render(messageId));
     }
     await this.cancelPosts(lastGame.posts);
+    await this.mapRandomizers.refresh(interaction.channelId);
   }
 
   /** Names of players who are in a team but cannot play in it any more. */
@@ -246,6 +257,7 @@ export class BalanceManagerCommand {
   private async publishTeams(
     interaction: ButtonInteraction,
     result: BalancedTeams,
+    map: string | undefined,
   ): Promise<Message[] | undefined> {
     const { channel } = interaction;
     if (!channel?.isSendable()) return undefined;
@@ -255,7 +267,7 @@ export class BalanceManagerCommand {
     );
     const posts: Message[] = [];
     try {
-      for (const message of buildTeamsMessages(result, rankDisplay)) {
+      for (const message of buildTeamsMessages(result, rankDisplay, map)) {
         posts.push(await channel.send(message));
       }
       return posts;

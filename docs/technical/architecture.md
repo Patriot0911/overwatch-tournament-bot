@@ -28,6 +28,11 @@ src/modules/balancer/
   balancer.constants.ts     domain defaults, custom ids, Discord limits, styling
   commands/                 all interaction handlers (not only slash commands)
   views/                    embeds and components, no state
+src/modules/maps/
+  map-catalog.ts            list of maps by mode: edit it when the game adds or removes one
+  map-pool.ts               chosen maps, history and drawing rules, no framework code
+  map-randomizer.service.ts one pool and public message per channel, in memory
+  maps.command.ts, maps.view.ts   handlers and embeds
 scripts/                    migrations, seed, benchmark
 test/balancer/              see testing.md
 ```
@@ -36,6 +41,7 @@ test/balancer/              see testing.md
 
 `commands → session store, public list, chooser, worker service, views, dto`; `public list → worker service → (thread) service → algorithms → core`.
 `algorithms/` and `core/` use neither NestJS nor discord.js, but import types from `dto/` and defaults from `balancer.constants.ts`.
+`BalancerModule` imports `MapsModule` to draw a map for confirmed teams; maps know nothing about the balancer.
 `BalancerModule` does not import `DiscordModule`: its handlers are found by scanning all providers.
 
 ## Startup

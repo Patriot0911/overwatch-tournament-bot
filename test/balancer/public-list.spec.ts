@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { BalancerWorkerService } from '../../src/modules/balancer/balancer-worker.service';
 import type { BalancerPlayerInput } from '../../src/modules/balancer/dto/balancer-input.schema';
 import type { BalancedTeams } from '../../src/modules/balancer/interfaces/balanced-teams.interface';
+import { MapPool } from '../../src/modules/maps/map-pool';
 import { createPanel, inlineWorker } from './helpers/panel';
 
 const PUBLIC_ID = 'public';
@@ -60,6 +61,7 @@ describe('public list updates', () => {
     };
     await handler({
       message: { id: PANEL_ID, embeds: [] },
+      channelId: 'channel',
       user: { id: 'owner', username: 'owner' },
       isStringSelectMenu: () => true,
       isFromMessage: () => true,
@@ -428,6 +430,31 @@ describe('public list updates', () => {
       posts: [],
     });
     assert.deepEqual(panel.store.getPriorities(PUBLIC_ID), { '1': 1 });
+  });
+
+  it('draws a map for the confirmed teams and takes it back on undo', async () => {
+    const maps: string[] = [];
+    const pool = new MapPool();
+    await panel.mapRandomizers.open('channel', 'owner', pool, {
+      edit: (message: any) =>
+        Promise.resolve(void maps.push(textOf(message)) as never),
+    });
+    start(12);
+    await pass(300);
+    await select('guaranteed.rotating');
+
+    await confirm({ channel: null });
+    assert.equal(pool.current, undefined);
+
+    const calls = await confirm();
+    const map = pool.current!;
+    const posted = calls.find(({ method }) => method === 'send')!.payload;
+    assert.ok(textOf(posted).includes(`Map: **${map}**`));
+    assert.ok(maps.at(-1)!.includes(`## ${map}`));
+
+    await undo();
+    assert.equal(pool.current, undefined);
+    assert.match(maps.at(-1)!, /draw the first one/);
   });
 
   it('adds up the priority of a player who keeps sitting out', () => {

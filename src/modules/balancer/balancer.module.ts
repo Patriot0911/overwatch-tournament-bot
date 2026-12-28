@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MapsModule } from '../maps/maps.module';
 import { BalanceListSessionStore } from './balance-list-session.store';
 import { BalanceChooserService } from './balance-chooser.service';
 import { BalancerWorkerService } from './balancer-worker.service';
@@ -15,6 +16,7 @@ import { SettingsCommand } from './commands/settings.command';
 import { SetupBalanceListCommand } from './commands/setup-balance-list.command';
 
 @Module({
+  imports: [MapsModule],
   providers: [
     BalancerService,
     BalancerWorkerService,

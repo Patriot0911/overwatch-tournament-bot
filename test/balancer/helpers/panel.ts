@@ -10,6 +10,7 @@ import { PublicBalancerCommand } from '../../../src/modules/balancer/commands/pu
 import { SettingsCommand } from '../../../src/modules/balancer/commands/settings.command';
 import { SetupBalanceListCommand } from '../../../src/modules/balancer/commands/setup-balance-list.command';
 import { ManagerAccessService } from '../../../src/modules/balancer/manager-access.service';
+import { MapRandomizerService } from '../../../src/modules/maps/map-randomizer.service';
 import { PublicListService } from '../../../src/modules/balancer/public-list.service';
 
 /** Does the work in the test's own thread. */
@@ -37,8 +38,11 @@ export function createPanel(worker = inlineWorker()) {
     new BalancerService(),
   );
 
+  const mapRandomizers = new MapRandomizerService();
+
   return {
     store,
+    mapRandomizers,
     publicList,
     commands: {
       edit: new EditBalanceListCommand(store, access, publicList, report),
@@ -49,6 +53,7 @@ export function createPanel(worker = inlineWorker()) {
         worker,
         publicList,
         chooser,
+        mapRandomizers,
       ),
       settings: new SettingsCommand(store, access, publicList, chooser, report),
       dev: new DevActionsCommand(store, access, publicList, report),

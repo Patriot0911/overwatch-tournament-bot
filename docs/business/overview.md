@@ -9,12 +9,13 @@ A Discord bot that splits Overwatch players into balanced teams.
 | Mix | Quick game: collect a list of players, split it into teams, play | Partly implemented |
 | Tournament | Teams plus a bracket / standings | Not implemented; no code exists |
 
-## Two entry points
+## Entry points
 
 | Command | Purpose |
 | --- | --- |
 | `/setup-balancer` | Main flow. Posts a public list that players join; a manager balances it. See [mix-session.md](mix-session.md) |
 | `/balance-teams` | One-off tool. Paste players as JSON, get teams as private text. Uses no list and stores nothing |
+| `/setup-maps` | Map randomizer of a channel. See [map-randomizer.md](map-randomizer.md) |
 
 `/ping` is a health check.
 

@@ -47,6 +47,7 @@ import {
 } from './availability';
 import { baseEmbed } from './balance-list.view';
 import { formatComposition } from './composition';
+import { formatMap } from '../../maps/maps.view';
 import { formatRankCell } from './rank-display';
 import { buildCompositionButton } from './settings.view';
 import { truncate } from './text';
@@ -323,8 +324,9 @@ export function buildBalanceResultEmbed(
 export function buildTeamsMessages(
   result: BalancedTeams,
   rankDisplay: RankDisplay,
+  map?: string,
 ): { embeds: EmbedBuilder[] }[] {
-  const titleReserve = 100;
+  const titleReserve = 200;
   const pages: APIEmbedField[][] = [[]];
   let budget = EMBED_TOTAL_LIMIT - titleReserve;
 
@@ -351,6 +353,7 @@ export function buildTeamsMessages(
             ? '⚔️ Teams for the game'
             : `⚔️ Teams for the game · ${page + 1} of ${pages.length}`,
         )
+        .setDescription(map ? `🗺️ Map: ${formatMap(map)}` : null)
         .addFields(fields),
     ],
   }));

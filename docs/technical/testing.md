@@ -20,6 +20,7 @@ Only the engine, schemas, rank parser, player editing, manager access and views 
 | `variety.spec.ts` | Varied / Wide against a brute-force oracle |
 | `bench.spec.ts` | Team planning, who sits out, embed size for 4-8 teams |
 | `properties.spec.ts` | Random pools and metamorphic properties |
+| `../maps/maps.spec.ts` | Map catalog, drawing rules, randomizer screens and access |
 | `helpers/` | Independent result checker, random pool generator, all handlers wired to an inline worker (`panel.ts`) |
 
 Run one file: `node --require ts-node/register/transpile-only --test test/balancer/core.spec.ts`

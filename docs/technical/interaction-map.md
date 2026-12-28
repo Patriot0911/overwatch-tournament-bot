@@ -11,6 +11,7 @@ All prefixes start with `balancer:` and are defined in `balancer.constants.ts`.
 | --- | --- |
 | `/setup-balancer [import-json]` | `setup-balance-list.command.ts` |
 | `/balance-teams [algorithm]` | `balance-teams.command.ts` |
+| `/setup-maps` | `src/modules/maps/maps.command.ts` |
 | `/ping` | `src/modules/discord/commands/ping.command.ts` |
 
 ## Public message
@@ -47,6 +48,17 @@ View: `balance-list.view.ts`.
 | `end-session-button`, `end-session-confirm` | button | `dev-actions.command.ts` |
 
 Views: `balance-list.view.ts` (list, edit), `balance-teams.view.ts` (balance), `settings.view.ts` (settings), `dev-actions.view.ts` (dev).
+
+## Map randomizer
+
+Handlers: `src/modules/maps/maps.command.ts`; prefixes start with `maps:`. State is found by channel id, so message ids do not matter.
+
+| Id (argument) | Type |
+| --- | --- |
+| `random-button`, `filter-button`, `reset-button`, `close-button` | button |
+| `modes-select` (type whose maps are open, may be empty) | select |
+| `mode-details-select` | select |
+| `list-select` (map type) | select |
 
 ## Validation reports
 
