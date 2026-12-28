@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   OVERWATCH_RANK_TIERS,
+  formatRankInput,
   formatRankValue,
   parseRankValue,
 } from '../../src/modules/balancer/rank-parser';
@@ -128,6 +129,14 @@ describe('parseRankValue', () => {
       'platinum--2',
     ]) {
       assert.equal(parseRankValue(text), expected, JSON.stringify(text));
+    }
+  });
+});
+
+describe('formatRankInput', () => {
+  it('parses back to the same value for every rating up to Champion', () => {
+    for (let value = 1; value <= 10_000; value++) {
+      assert.equal(parseRankValue(formatRankInput(value)), value);
     }
   });
 });

@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   ActionRowBuilder,
@@ -14,23 +15,29 @@ import {
   BALANCE_TEAMS_MODAL_INPUT_ID,
   BALANCE_TEAMS_MODAL_OPTIONS_ID,
   DEFAULT_ALGORITHM,
+  DEFAULT_RANK_DISPLAY,
 } from '../balancer.constants';
+import { BalancerWorkerService } from '../balancer-worker.service';
 import {
   BalancerService,
   InvalidBalancerInputError,
 } from '../balancer.service';
 import {
   balancerInputSchema,
-  formatZodIssues,
   tryParseJson,
 } from '../dto/balancer-input.schema';
 import { balancerOptionsSchema } from '../dto/balancer-options.schema';
-import type { BalancedTeams } from '../interfaces/balanced-teams.interface';
+import { buildBalanceResultEmbed } from '../views/balance-teams.view';
 import balanceTeamsMeta from './balance-teams.meta';
+import { IssueReportCommand } from './issue-report.command';
 
 @Injectable()
 export class BalanceTeamsCommand {
-  constructor(private readonly balancerService: BalancerService) {}
+  constructor(
+    private readonly balancerService: BalancerService,
+    private readonly worker: BalancerWorkerService,
+    private readonly issueReport: IssueReportCommand,
+  ) {}
 
   @Command(balanceTeamsMeta())
   async handle(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -101,26 +108,42 @@ export class BalanceTeamsCommand {
 
     const players = balancerInputSchema.safeParse(playersJson.value);
     if (!players.success) {
-      await interaction.editReply(
-        `Invalid players data: ${formatZodIssues(players.error)}`,
+      await this.issueReport.reply(
+        interaction,
+        'Invalid players data:',
+        players.error,
       );
       return;
     }
 
     const options = balancerOptionsSchema.safeParse(optionsJson.value);
     if (!options.success) {
-      await interaction.editReply(
-        `Invalid options: ${formatZodIssues(options.error)}`,
+      await this.issueReport.reply(
+        interaction,
+        'Invalid options:',
+        options.error,
       );
       return;
     }
 
     try {
-      const result = this.balancerService.balanceTeams(players.data, {
+      const isRandomized = this.balancerService
+        .listAlgorithms()
+        .some(({ name, isRandomized }) => isRandomized && name === algorithm);
+      const result = await this.worker.balance(players.data, {
         ...options.data,
         algorithm,
+        seed: isRandomized ? randomInt(2 ** 32) : undefined,
       });
-      await interaction.editReply(formatResult(result));
+      await interaction.editReply({
+        embeds: [
+          buildBalanceResultEmbed(
+            result,
+            { algorithm, mode: isRandomized ? 'rotating' : 'accurate' },
+            DEFAULT_RANK_DISPLAY,
+          ),
+        ],
+      });
     } catch (error) {
       if (error instanceof InvalidBalancerInputError) {
         await interaction.editReply(error.message);
@@ -129,33 +152,4 @@ export class BalanceTeamsCommand {
       throw error;
     }
   }
-}
-
-function formatResult(result: BalancedTeams): string {
-  const { metrics } = result;
-  const lines = [`Algorithm: ${result.algorithm}`];
-
-  result.teams.forEach((team, index) => {
-    lines.push('', `Team ${index + 1} (total ${team.totalRating})`);
-    for (const slot of team.slots) {
-      lines.push(
-        `  ${slot.role.padEnd(8)} ${slot.player.username} (${slot.rating})`,
-      );
-    }
-  });
-
-  if (result.bench.length > 0) {
-    lines.push(
-      '',
-      `Bench (${result.bench.length}): ${result.bench.map((player) => player.username).join(', ')}`,
-    );
-  }
-
-  lines.push(
-    '',
-    `Spread: total ${metrics.totalSpread}, roles ${metrics.roleSpread}, stars ${metrics.starSpread}`,
-    `Score: ${metrics.score.toFixed(1)} (lower is better)`,
-  );
-
-  return '```\n' + lines.join('\n') + '\n```';
 }

@@ -7,6 +7,8 @@ import {
 } from '../balancer.constants';
 import type { BalancerPlayerInput } from '../dto/balancer-input.schema';
 import { InvalidBalancerInputError } from './errors';
+import { findRoleLimit } from './feasibility';
+import { roleRating } from './ratings';
 import { segmentRoles } from './segmentation';
 
 export interface Slot {
@@ -40,12 +42,20 @@ export interface BalancingProblem {
   bench: number[];
   weights: ObjectiveWeights;
   seed: number;
+  /** Per player: how much they deserve to play. */
+  priorities: number[];
+  /** The highest total priority of the players who can play together. */
+  requiredPriority: number;
 }
 
 export interface ProblemConfig {
   composition: RoleComposition;
-  /** Exactly this many teams; derived from the player count when omitted. */
+  /** Exactly this many teams; as many as the players can form when omitted. */
   teamCount?: number;
+  /** Upper bound when `teamCount` is omitted. */
+  maxTeamCount?: number;
+  /** By Discord id; missing means 0. */
+  priorities?: Record<string, number>;
   roleWeights: RoleWeights;
   weights: ObjectiveWeights;
   seed: number;
@@ -121,10 +131,15 @@ export function createProblem(
     throw new InvalidBalancerInputError('Team composition is empty');
   }
 
+  const possibleTeams = findRoleLimit(players, composition)?.maxTeams ?? 0;
   const { teamCount, enough } = planTeams(
     players.length,
     composition,
-    config.teamCount,
+    config.teamCount ??
+      Math.max(
+        MIN_TEAM_COUNT,
+        Math.min(possibleTeams, config.maxTeamCount ?? Infinity),
+      ),
   );
   if (!Number.isInteger(teamCount) || teamCount < MIN_TEAM_COUNT) {
     throw new InvalidBalancerInputError('teamCount must be an integer >= 2');
@@ -157,7 +172,38 @@ export function createProblem(
     teamSlots,
     weights: config.weights,
     seed: config.seed,
+    priorities: players.map(
+      (player) => config.priorities?.[player.discordId] ?? 0,
+    ),
   };
+  const pools = segmentRoles(base);
 
-  return { ...base, ...segmentRoles(base) };
+  return {
+    ...base,
+    ...pools,
+    requiredPriority: ROLES.flatMap((role) => pools.rolePools[role]).reduce(
+      (sum, player) => sum + base.priorities[player],
+      0,
+    ),
+  };
+}
+
+/** Average of the players' best role-weighted ratings among the roles in use. */
+export function meanBestRating({
+  players,
+  roleWeights,
+  composition,
+}: BalancingProblem): number {
+  const usedRoles = ROLES.filter((role) => composition[role] > 0);
+  const total = players.reduce(
+    (sum, player) =>
+      sum +
+      Math.max(
+        ...usedRoles.map(
+          (role) => (roleRating(player, role) ?? 0) * roleWeights[role],
+        ),
+      ),
+    0,
+  );
+  return total / players.length;
 }

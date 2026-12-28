@@ -16,7 +16,7 @@ import {
   type BalancingProblem,
 } from '../../src/modules/balancer/core/problem';
 import { createRng } from '../../src/modules/balancer/core/rng';
-import { canonicalKey } from '../../src/modules/balancer/core/variant-collector';
+import { teamsKey } from '../../src/modules/balancer/core/variant-collector';
 import { balancerListSchema } from '../../src/modules/balancer/dto/balancer-input.schema';
 
 function problemOf(
@@ -427,7 +427,7 @@ describe('evaluate', () => {
   });
 });
 
-describe('canonicalKey', () => {
+describe('teamsKey', () => {
   const players = Array.from({ length: 10 }, (_, i) => ({
     discordId: `p${i}`,
     username: `p${i}`,
@@ -441,23 +441,21 @@ describe('canonicalKey', () => {
 
   it('ignores the order of players inside a role', () => {
     const swapped = [0, 2, 1, 4, 3, 5, 7, 6, 9, 8];
-    assert.equal(canonicalKey(problem, swapped), canonicalKey(problem, base));
+    assert.equal(teamsKey(problem, swapped), teamsKey(problem, base));
   });
 
   it('ignores the order of teams', () => {
     const teamsSwapped = [5, 6, 7, 8, 9, 0, 1, 2, 3, 4];
-    assert.equal(
-      canonicalKey(problem, teamsSwapped),
-      canonicalKey(problem, base),
-    );
+    assert.equal(teamsKey(problem, teamsSwapped), teamsKey(problem, base));
   });
 
-  it('tells apart different splits and different role placements', () => {
-    const otherSplit = [0, 1, 2, 3, 5, 4, 6, 7, 8, 9];
-    const otherRoles = [0, 3, 4, 1, 2, 5, 6, 7, 8, 9];
-    const keys = new Set(
-      [base, otherSplit, otherRoles].map((a) => canonicalKey(problem, a)),
-    );
-    assert.equal(keys.size, 3);
+  it('ignores who plays which role', () => {
+    const otherRoles = [3, 0, 4, 1, 2, 5, 6, 7, 8, 9];
+    assert.equal(teamsKey(problem, otherRoles), teamsKey(problem, base));
+  });
+
+  it('tells apart different teams', () => {
+    const otherTeams = [0, 1, 2, 3, 5, 4, 6, 7, 8, 9];
+    assert.notEqual(teamsKey(problem, otherTeams), teamsKey(problem, base));
   });
 });

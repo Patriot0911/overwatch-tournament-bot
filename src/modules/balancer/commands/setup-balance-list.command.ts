@@ -15,6 +15,7 @@ import { BalanceListSessionStore } from '../balance-list-session.store';
 import {
   ADD_PLAYER_BUTTON_ID,
   ADD_PLAYER_MODAL_ID,
+  FORM_REJECTED_MESSAGE,
   PLAYER_FORM_FIELD_DAMAGE,
   PLAYER_FORM_FIELD_DISCORD_ID,
   PLAYER_FORM_FIELD_SUPPORT,
@@ -29,21 +30,27 @@ import {
   balancerPlayerInputSchema,
   type BalancerPlayerInput,
   emptyToUndefined,
-  formatZodIssues,
 } from '../dto/balancer-input.schema';
-import { refreshPublicList } from '../balance-list.publisher';
+import { ManagerAccessService } from '../manager-access.service';
+import { PublicListService } from '../public-list.service';
+import { DEFAULT_SESSION_SETTINGS } from '../session-settings';
 import {
-  buildListEmbed,
-  buildManagerButtonsRow,
-  buildPublicButtonsRow,
+  buildManagerMessage,
+  buildPublicMessage,
   buildRankInputRow,
   buildTextInputRow,
 } from '../views/balance-list.view';
+import { IssueReportCommand } from './issue-report.command';
 import setupBalanceListMeta from './setup-balance-list.meta';
 
 @Injectable()
 export class SetupBalanceListCommand {
-  constructor(private readonly sessionStore: BalanceListSessionStore) {}
+  constructor(
+    private readonly sessionStore: BalanceListSessionStore,
+    private readonly access: ManagerAccessService,
+    private readonly publicList: PublicListService,
+    private readonly issueReport: IssueReportCommand,
+  ) {}
 
   @Command(setupBalanceListMeta())
   async handle(interaction: ChatInputCommandInteraction): Promise<void> {
@@ -52,14 +59,23 @@ export class SetupBalanceListCommand {
       return;
     }
 
-    const players: BalancerPlayerInput[] = [];
-    await interaction.reply({
-      embeds: [buildListEmbed(players)],
-      components: [buildPublicButtonsRow()],
-    });
+    await this.startSession(interaction, []);
+  }
+
+  private async startSession(
+    interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
+    players: BalancerPlayerInput[],
+  ): Promise<void> {
+    await interaction.reply(
+      buildPublicMessage(players, DEFAULT_SESSION_SETTINGS, {
+        analysis: { status: 'pending' },
+        priorities: {},
+      }),
+    );
 
     const message = await interaction.fetchReply();
     this.sessionStore.set(message.id, players, interaction.user.id);
+    this.publicList.track(message);
   }
 
   private async showImportModal(
@@ -103,24 +119,21 @@ export class SetupBalanceListCommand {
 
     const result = balancerInputSchema.safeParse(parsedJson);
     if (!result.success) {
-      await interaction.reply({
-        content: `Invalid players data: ${formatZodIssues(result.error)}`,
-        ephemeral: true,
-      });
+      await this.issueReport.reply(
+        interaction,
+        'Invalid players data:',
+        result.error,
+      );
       return;
     }
 
-    await interaction.reply({
-      embeds: [buildListEmbed(result.data)],
-      components: [buildPublicButtonsRow()],
-    });
-
-    const message = await interaction.fetchReply();
-    this.sessionStore.set(message.id, result.data, interaction.user.id);
+    await this.startSession(interaction, result.data);
   }
 
   @ButtonClick(ADD_PLAYER_BUTTON_ID)
   async handleAddPlayerButton(interaction: ButtonInteraction): Promise<void> {
+    if (!(await this.access.authorize(interaction))) return;
+
     const modal = new ModalBuilder()
       .setCustomId(`${ADD_PLAYER_MODAL_ID}:add`)
       .setTitle('Add player')
@@ -151,6 +164,9 @@ export class SetupBalanceListCommand {
   ): Promise<void> {
     if (!interaction.isFromMessage()) return;
 
+    const current = await this.access.authorize(interaction);
+    if (!current) return;
+
     const sessionId = interaction.message.id;
     const candidate = {
       discordId: interaction.fields
@@ -172,21 +188,14 @@ export class SetupBalanceListCommand {
 
     const result = balancerPlayerInputSchema.safeParse(candidate);
     if (!result.success) {
-      await interaction.reply({
-        content: formatZodIssues(result.error),
-        ephemeral: true,
-      });
+      await this.issueReport.reply(
+        interaction,
+        FORM_REJECTED_MESSAGE,
+        result.error,
+      );
       return;
     }
 
-    const current = this.sessionStore.get(sessionId);
-    if (!current) {
-      await interaction.reply({
-        content: 'Session expired. Please run /setup-balancer again.',
-        ephemeral: true,
-      });
-      return;
-    }
     if (current.some((player) => player.discordId === result.data.discordId)) {
       await interaction.reply({
         content: `Player ${result.data.discordId} is already in the list. Use "Edit List" to change their ranks.`,
@@ -197,14 +206,12 @@ export class SetupBalanceListCommand {
 
     const players = this.sessionStore.addPlayer(sessionId, result.data)!;
 
-    await interaction.update({
-      embeds: [buildListEmbed(players)],
-      components: [buildManagerButtonsRow(players)],
-    });
-    await refreshPublicList(
-      interaction,
-      this.sessionStore.resolve(sessionId),
-      players,
+    await interaction.update(
+      buildManagerMessage(
+        players,
+        this.sessionStore.getSettings(interaction.message.id),
+      ),
     );
+    this.publicList.changed(interaction.message.id);
   }
 }

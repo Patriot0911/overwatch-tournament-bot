@@ -96,6 +96,12 @@ export function buildSetOwnerEmbed(ownerId: string | undefined): EmbedBuilder {
     );
 }
 
+export function buildOwnershipTransferredEmbed(ownerId: string): EmbedBuilder {
+  return baseEmbed()
+    .setTitle('👑 Ownership transferred')
+    .setDescription(`<@${ownerId}> now manages this balancer.`);
+}
+
 export function buildSetOwnerComponents(): [
   ActionRowBuilder<UserSelectMenuBuilder>,
   ActionRowBuilder<ButtonBuilder>,

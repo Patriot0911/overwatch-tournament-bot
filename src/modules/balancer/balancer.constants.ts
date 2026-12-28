@@ -14,6 +14,10 @@ export const DEFAULT_COMPOSITION: RoleComposition = {
   support: 2,
 };
 
+export const MAX_PLAYERS_PER_ROLE = 10;
+/** Largest number of teams a manager can ask for. */
+export const MAX_TEAM_COUNT = 50;
+
 export const DEFAULT_TEAM_SIZE = ROLES.reduce(
   (sum, role) => sum + DEFAULT_COMPOSITION[role],
   0,
@@ -40,6 +44,7 @@ export const DEFAULT_ROLE_WEIGHTS: RoleWeights = {
 };
 
 export const ALGORITHM_NAMES = [
+  'guaranteed',
   'snake-draft',
   'greedy',
   'exhaustive',
@@ -74,6 +79,10 @@ export const CALL_MANAGER_BUTTON_ID = 'balancer:call-manager-button';
 
 export const BALANCE_BUTTON_ID = 'balancer:balance-button';
 export const BALANCE_SELECT_ID = 'balancer:balance-select';
+export const TEAM_COUNT_SELECT_ID = 'balancer:team-count-select';
+export const CONFIRM_TEAMS_BUTTON_ID = 'balancer:confirm-teams-button';
+export const UNDO_CONFIRM_BUTTON_ID = 'balancer:undo-confirm-button';
+export const TEAMS_MAP_BUTTON_ID = 'balancer:teams-map-button';
 export const REROLL_BUTTON_ID = 'balancer:reroll-button';
 
 export const DEV_BUTTON_ID = 'balancer:dev-button';
@@ -87,9 +96,17 @@ export const RESPAWN_BUTTON_ID = 'balancer:respawn-button';
 export const END_SESSION_BUTTON_ID = 'balancer:end-session-button';
 export const END_SESSION_CONFIRM_BUTTON_ID = 'balancer:end-session-confirm';
 
-// Discord limits: message content, and a modal text input's prefilled value.
+// Discord limits.
 export const MESSAGE_CONTENT_LIMIT = 2000;
 export const MODAL_INPUT_VALUE_LIMIT = 4000;
+export const MODAL_TITLE_LIMIT = 45;
+export const SELECT_OPTION_COUNT_LIMIT = 25;
+export const SELECT_OPTION_TEXT_LIMIT = 100;
+export const EMBED_FIELD_VALUE_LIMIT = 1024;
+export const EMBED_FIELD_COUNT_LIMIT = 25;
+export const EMBED_TOTAL_LIMIT = 6000;
+
+export const FORM_REJECTED_MESSAGE = 'The form was not saved:';
 
 export const SESSION_EXPIRED_MESSAGE =
   'Session expired. Please run /setup-balancer again.';
@@ -113,6 +130,18 @@ export const PLAYER_FORM_FIELD_DAMAGE = 'damage';
 export const PLAYER_FORM_FIELD_SUPPORT = 'support';
 
 export const EDIT_LIST_PAGE_SIZE = 25;
+
+export const FULL_LIST_BUTTON_ID = 'balancer:full-list-button';
+export const FULL_LIST_PAGE_BUTTON_ID = 'balancer:full-list-page';
+export const SETTINGS_BUTTON_ID = 'balancer:settings-button';
+export const COMPOSITION_BUTTON_ID = 'balancer:composition-button';
+export const COMPOSITION_MODAL_ID = 'balancer:composition-modal';
+export const RANK_DISPLAY_BUTTON_ID = 'balancer:rank-display-button';
+export const ISSUE_PAGE_BUTTON_ID = 'balancer:issue-page';
+
+/** How ratings are shown: "1200" or "G3". */
+export type RankDisplay = 'number' | 'name';
+export const DEFAULT_RANK_DISPLAY: RankDisplay = 'number';
 
 export const BALANCE_LIST_COLOR = 0xf99e1a;
 // Thin transparent strip: an embed image forces the embed to its full width.

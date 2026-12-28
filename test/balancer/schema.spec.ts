@@ -5,7 +5,7 @@ import {
   balancerListSchema,
   balancerPlayerInputSchema,
   emptyToUndefined,
-  formatZodIssues,
+  zodIssueLines,
   stringifyPlayers,
   tryParseJson,
 } from '../../src/modules/balancer/dto/balancer-input.schema';
@@ -141,7 +141,10 @@ describe('ratings that are rejected', () => {
     ]);
     assert.equal(result.success, false);
     if (!result.success) {
-      assert.match(formatZodIssues(result.error), /^1\.damage: Invalid rank/);
+      assert.match(
+        zodIssueLines(result.error).join('\n'),
+        /^1\.damage: Invalid rank/,
+      );
     }
   });
 });
@@ -333,7 +336,8 @@ describe('options schema', () => {
     it(`rejects ${label}`, () => {
       const result = balancerOptionsSchema.safeParse(value);
       assert.equal(result.success, false);
-      if (!result.success) assert.match(formatZodIssues(result.error), message);
+      if (!result.success)
+        assert.match(zodIssueLines(result.error).join('\n'), message);
     });
   }
 });

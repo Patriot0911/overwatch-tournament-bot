@@ -87,6 +87,10 @@ export class ExhaustiveAlgorithm implements BalancerAlgorithm {
     problem: BalancingProblem,
     visit: (assignment: SlotAssignment, score: number) => void,
   ): void {
+    const { priorities, requiredPriority } = problem;
+    const spareBenchPriority =
+      priorities.reduce((sum, priority) => sum + priority, 0) -
+      requiredPriority;
     const { players, teamCount, teamSize, composition, slots, teamSlots } =
       problem;
     const benchSize = players.length - slots.length;
@@ -152,7 +156,12 @@ export class ExhaustiveAlgorithm implements BalancerAlgorithm {
       }
     };
 
-    const chooseBench = (from: number, chosen: number[]): void => {
+    const chooseBench = (
+      from: number,
+      chosen: number[],
+      sparePriority: number,
+    ): void => {
+      if (sparePriority < 0) return;
       if (chosen.length === benchSize) {
         const benched = new Set(chosen);
         playing = players.map((_, i) => i).filter((i) => !benched.has(i));
@@ -164,11 +173,11 @@ export class ExhaustiveAlgorithm implements BalancerAlgorithm {
       }
       for (let player = from; player < players.length; player++) {
         chosen.push(player);
-        chooseBench(player + 1, chosen);
+        chooseBench(player + 1, chosen, sparePriority - priorities[player]);
         chosen.pop();
       }
     };
 
-    chooseBench(0, []);
+    chooseBench(0, [], spareBenchPriority);
   }
 }

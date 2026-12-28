@@ -1,0 +1,61 @@
+# Technical issues
+
+Audited at commit `e5e81ee`. "Confirmed" = reproduced by running the code; "Read" = found by reading, not reproduced. Delete an entry when it is fixed.
+
+Priority: **P1** broken or wrong result, **P2** blocks growth (persistence, tournaments), **P3** cleanup.
+
+## Delivery
+
+| Id | P | Issue | Evidence | Fix |
+| --- | --- | --- | --- | --- |
+| D6 | 3 | No `engines` in `package.json`: `npm test` needs Node 21+, the image uses 24 | Read | Add `engines` |
+
+## State and data
+
+| Id | P | Issue | Evidence | Fix |
+| --- | --- | --- | --- | --- |
+| S3 | 2 | Sessions live only in memory: a restart loses every list and all priorities; abandoned ones are never freed | Read | Persist sessions; add a lifetime |
+| S4 | 2 | The session id is the Discord message id; no guild or channel stored. Respawn has to re-key everything, and tournaments cannot refer to a list | Read | Own id; message, channel and guild as fields |
+| S5 | 2 | Results are not stored or modelled as an entity, so they cannot be replayed or used in a bracket; a confirmed game remains only as a channel message | Read | Store results |
+
+## Discord layer
+
+| Id | P | Issue | Evidence | Fix |
+| --- | --- | --- | --- | --- |
+| I4 | 2 | Copy JSON exports lists of any size as a file, but import only accepts a modal field of 4000 characters (about 39 players with three roles) | Size confirmed | Accept a file attachment |
+| I6 | 2 | The explorer silently overwrites duplicate ids, ignores unknown ones, and leaves event listener errors unhandled | Read | Fail on duplicates, log unknown ids, wrap listeners |
+| I7 | 2 | Commands are registered globally on every start, and a Discord REST failure stops the bot | Read | Separate deploy step; guild commands in development |
+| I8 | 2 | `ClientReady` is awaited after `login()`; if it fires earlier, startup hangs | Read; not observed | Subscribe before `login()` |
+| I9 | 3 | `ephemeral: true` is deprecated in discord.js 14 | Confirmed in the installed 14.27 | Use `flags` |
+
+## Engine
+
+| Id | P | Issue | Evidence | Fix |
+| --- | --- | --- | --- | --- |
+| E2 | 3 | The menu offers Exhaustive for lists it cannot handle (12+ players with 1-2-2); the menu must keep every algorithm | Confirmed | Say so in the option's description |
+
+## Confirming and priorities
+
+| Id | P | Issue | Evidence | Fix |
+| --- | --- | --- | --- | --- |
+| G5 | 3 | Leaving and joining again resets the priority | Read | Keep it for the session |
+| G6 | 3 | The public message is edited with the bot's own channel access. Without View Channel, Join and Leave no longer update it; the failure is only logged | Read; not tried in Discord | Check permissions in `/setup-balancer` |
+
+## Code organisation
+
+| Id | P | Issue | Fix |
+| --- | --- | --- | --- |
+| O1 | 2 | `BalancerModule` holds the engine, the list session and the Discord UI. A tournament module could not reuse one without the others | Split: pure engine, roster/session, Discord UI per format |
+| O2 | 2 | Handlers contain application logic: they parse, validate, change the store and render. It cannot be tested or reused without an interaction | Service between handlers and store |
+| O3 | 2 | The zod input type is the domain model everywhere, so storage and input format cannot change separately | Own `Player` type |
+| O4 | 3 | `balancer.constants.ts` mixes domain defaults, custom ids, Discord limits and styling | Split by concern |
+| O5 | 3 | Duplication: rank form building and parsing (three places), JSON parsing | Shared helpers |
+| O6 | 3 | Names: `commands/` mostly holds button and modal handlers; Add Player sits in the setup command | Rename, group by feature |
+| O8 | 3 | TypeScript strictness is partly off (`noImplicitAny`, `strictBindCallApply`) | Enable `strict` |
+| O9 | 3 | `@Autocomplete` and `compareAlgorithms` are not used by the bot; `seed.ts` is empty | Remove or put to use |
+| O10 | 2 | The explorer and the successful paths of most handlers are not tested | Add with O2 |
+
+## Keep as is
+
+- `core/` and `algorithms/`: free of framework code, a clear strategy interface, thorough tests (1002 pass).
+- Discovery-based handler registration and stateless views.

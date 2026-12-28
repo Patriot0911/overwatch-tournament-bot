@@ -8,8 +8,9 @@ if (!name) {
 }
 
 execSync(
-  `typeorm-ts-node-commonjs -d src/database/data-source.ts migration:generate src/database/migrations/${name}`,
-  {
-    stdio: 'inherit',
-  },
+  `typeorm-ts-node-commonjs -d src/database/data-source.ts migration:generate --pretty src/database/migrations/${name}`,
+  { stdio: 'inherit' },
 );
+execSync('prettier --write "src/database/migrations/*.ts"', {
+  stdio: 'inherit',
+});

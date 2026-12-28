@@ -8,14 +8,12 @@ import {
   type AnySelectMenuInteraction,
   type ButtonInteraction,
   type Message,
-  type MessageComponentInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
 import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { ModalSubmit } from '../../discord/decorators/modal.decorator';
 import { SelectMenu } from '../../discord/decorators/select-menu.decorator';
 import { BalanceListSessionStore } from '../balance-list-session.store';
-import { closePublicList, refreshPublicList } from '../balance-list.publisher';
 import {
   APPLY_JSON_BUTTON_ID,
   APPLY_JSON_INPUT_ID,
@@ -33,15 +31,14 @@ import {
 } from '../balancer.constants';
 import {
   balancerListSchema,
-  type BalancerPlayerInput,
-  formatZodIssues,
   stringifyPlayers,
   tryParseJson,
 } from '../dto/balancer-input.schema';
+import { ManagerAccessService } from '../manager-access.service';
+import { PublicListService } from '../public-list.service';
 import {
-  buildListEmbed,
-  buildManagerButtonsRow,
-  buildPublicButtonsRow,
+  buildClosedMessage,
+  buildManagerMessage,
 } from '../views/balance-list.view';
 import {
   buildDevPanelEmbed,
@@ -49,10 +46,12 @@ import {
   buildEndSessionConfirmEmbed,
   buildEndSessionConfirmRow,
   buildMovedEmbed,
+  buildOwnershipTransferredEmbed,
   buildSessionEndedEmbed,
   buildSetOwnerComponents,
   buildSetOwnerEmbed,
 } from '../views/dev-actions.view';
+import { IssueReportCommand } from './issue-report.command';
 
 const JSON_FENCE_OVERHEAD = '```json\n\n```'.length;
 
@@ -61,15 +60,17 @@ const JSON_FENCE_OVERHEAD = '```json\n\n```'.length;
 export class DevActionsCommand {
   private readonly logger = new Logger(DevActionsCommand.name);
 
-  constructor(private readonly sessionStore: BalanceListSessionStore) {}
+  constructor(
+    private readonly sessionStore: BalanceListSessionStore,
+    private readonly access: ManagerAccessService,
+    private readonly publicList: PublicListService,
+    private readonly issueReport: IssueReportCommand,
+  ) {}
 
   @ButtonClick(DEV_BUTTON_ID)
   async handleDevButton(interaction: ButtonInteraction): Promise<void> {
-    const players = this.sessionStore.get(interaction.message.id);
-    if (!players) {
-      await this.replyExpired(interaction);
-      return;
-    }
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
 
     await interaction.update(
       this.devPanel(interaction.message.id, players.length),
@@ -78,10 +79,7 @@ export class DevActionsCommand {
 
   @ButtonClick(SET_OWNER_BUTTON_ID)
   async handleSetOwnerButton(interaction: ButtonInteraction): Promise<void> {
-    if (!this.sessionStore.get(interaction.message.id)) {
-      await this.replyExpired(interaction);
-      return;
-    }
+    if (!(await this.access.authorize(interaction))) return;
 
     await interaction.update({
       embeds: [
@@ -97,6 +95,9 @@ export class DevActionsCommand {
   ): Promise<void> {
     if (!interaction.isUserSelectMenu()) return;
 
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
+
     const user = interaction.users.first();
     if (!user) return;
     if (user.bot) {
@@ -107,12 +108,15 @@ export class DevActionsCommand {
       return;
     }
 
-    if (!this.sessionStore.setOwner(interaction.message.id, user.id)) {
-      await this.replyExpired(interaction);
+    this.sessionStore.setOwner(interaction.message.id, user.id);
+    if (!this.access.canManage(interaction)) {
+      await interaction.update({
+        embeds: [buildOwnershipTransferredEmbed(user.id)],
+        components: [],
+      });
       return;
     }
 
-    const players = this.sessionStore.get(interaction.message.id) ?? [];
     await interaction.update(
       this.devPanel(interaction.message.id, players.length),
     );
@@ -120,14 +124,11 @@ export class DevActionsCommand {
 
   @ButtonClick(RESPAWN_BUTTON_ID)
   async handleRespawn(interaction: ButtonInteraction): Promise<void> {
-    const players = this.sessionStore.get(interaction.message.id);
-    if (!players) {
-      await this.replyExpired(interaction);
-      return;
-    }
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
 
     const oldMessageId = this.sessionStore.resolve(interaction.message.id);
-    const newMessage = await this.postBalancer(interaction, players);
+    const newMessage = await this.postBalancer(interaction);
     if (!newMessage) {
       await interaction.reply({
         content:
@@ -138,6 +139,11 @@ export class DevActionsCommand {
     }
 
     this.sessionStore.moveSession(oldMessageId, newMessage.id);
+    this.publicList.track(newMessage);
+    const closing = this.publicList.close(oldMessageId, {
+      embeds: [buildMovedEmbed(newMessage.url)],
+      components: [],
+    });
 
     await interaction.update(
       this.devPanel(interaction.message.id, players.length),
@@ -147,26 +153,13 @@ export class DevActionsCommand {
       ephemeral: true,
     });
 
-    try {
-      await interaction.channel?.messages.edit(oldMessageId, {
-        embeds: [buildMovedEmbed(newMessage.url)],
-        components: [],
-      });
-    } catch (error) {
-      // The old message may have been deleted already; nothing left to close.
-      this.logger.warn(
-        `Could not close the old balancer message ${oldMessageId}: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
+    await closing;
   }
 
   @ButtonClick(COPY_JSON_BUTTON_ID)
   async handleCopyJson(interaction: ButtonInteraction): Promise<void> {
-    const players = this.sessionStore.get(interaction.message.id);
-    if (!players) {
-      await this.replyExpired(interaction);
-      return;
-    }
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
 
     const json = stringifyPlayers(players);
     if (json.length + JSON_FENCE_OVERHEAD <= MESSAGE_CONTENT_LIMIT) {
@@ -191,11 +184,8 @@ export class DevActionsCommand {
 
   @ButtonClick(APPLY_JSON_BUTTON_ID)
   async handleApplyJsonButton(interaction: ButtonInteraction): Promise<void> {
-    const players = this.sessionStore.get(interaction.message.id);
-    if (!players) {
-      await this.replyExpired(interaction);
-      return;
-    }
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
 
     const input = new TextInputBuilder()
       .setCustomId(APPLY_JSON_INPUT_ID)
@@ -221,6 +211,7 @@ export class DevActionsCommand {
     interaction: ModalSubmitInteraction,
   ): Promise<void> {
     if (!interaction.isFromMessage()) return;
+    if (!(await this.access.authorize(interaction))) return;
 
     const parsedJson = tryParseJson(
       interaction.fields.getTextInputValue(APPLY_JSON_INPUT_ID),
@@ -235,10 +226,11 @@ export class DevActionsCommand {
 
     const result = balancerListSchema.safeParse(parsedJson.value);
     if (!result.success) {
-      await interaction.reply({
-        content: `Invalid players data, the list was not changed: ${formatZodIssues(result.error)}`,
-        ephemeral: true,
-      });
+      await this.issueReport.reply(
+        interaction,
+        'Invalid players data, the list was not changed:',
+        result.error,
+      );
       return;
     }
 
@@ -252,28 +244,23 @@ export class DevActionsCommand {
       return;
     }
 
-    await interaction.update({
-      embeds: [buildListEmbed(players)],
-      components: [buildManagerButtonsRow(players)],
-    });
+    await interaction.update(
+      buildManagerMessage(
+        players,
+        this.sessionStore.getSettings(interaction.message.id),
+      ),
+    );
     await interaction.followUp({
       content: `Applied ${players.length} player(s).`,
       ephemeral: true,
     });
-    await refreshPublicList(
-      interaction,
-      this.sessionStore.resolve(sessionId),
-      players,
-    );
+    this.publicList.changed(interaction.message.id);
   }
 
   @ButtonClick(END_SESSION_BUTTON_ID)
   async handleEndSessionButton(interaction: ButtonInteraction): Promise<void> {
-    const players = this.sessionStore.get(interaction.message.id);
-    if (!players) {
-      await this.replyExpired(interaction);
-      return;
-    }
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
 
     await interaction.update({
       embeds: [buildEndSessionConfirmEmbed(players.length)],
@@ -283,18 +270,21 @@ export class DevActionsCommand {
 
   @ButtonClick(END_SESSION_CONFIRM_BUTTON_ID)
   async handleEndSessionConfirm(interaction: ButtonInteraction): Promise<void> {
+    const players = await this.access.authorize(interaction);
+    if (!players) return;
+
     const sessionId = this.sessionStore.resolve(interaction.message.id);
-    const players = this.sessionStore.remove(interaction.message.id);
-    if (!players) {
-      await this.replyExpired(interaction);
-      return;
-    }
+    const settings = this.sessionStore.getSettings(sessionId);
+    this.sessionStore.remove(sessionId);
 
     await interaction.update({
       embeds: [buildSessionEndedEmbed()],
       components: [],
     });
-    await closePublicList(interaction, sessionId, players);
+    await this.publicList.close(
+      sessionId,
+      buildClosedMessage(players, settings),
+    );
   }
 
   private devPanel(messageId: string, playerCount: number) {
@@ -308,30 +298,18 @@ export class DevActionsCommand {
 
   private async postBalancer(
     interaction: ButtonInteraction,
-    players: BalancerPlayerInput[],
   ): Promise<Message | undefined> {
     try {
       const channel = interaction.channel;
-      if (!channel?.isSendable()) return undefined;
+      const message = this.publicList.render(interaction.message.id);
+      if (!channel?.isSendable() || !message) return undefined;
 
-      return await channel.send({
-        embeds: [buildListEmbed(players)],
-        components: [buildPublicButtonsRow()],
-      });
+      return await channel.send(message);
     } catch (error) {
       this.logger.warn(
         `Could not post the balancer again: ${error instanceof Error ? error.message : String(error)}`,
       );
       return undefined;
     }
-  }
-
-  private async replyExpired(
-    interaction: MessageComponentInteraction,
-  ): Promise<void> {
-    await interaction.reply({
-      content: SESSION_EXPIRED_MESSAGE,
-      ephemeral: true,
-    });
   }
 }

@@ -10,16 +10,19 @@ import {
   DEFAULT_WEIGHTS,
   ROLES,
   type AlgorithmName,
+  type RoleComposition,
 } from './balancer.constants';
 import { InvalidBalancerInputError } from './core/errors';
 import { evaluate } from './core/evaluate';
 import {
   createProblem,
+  meanBestRating,
   planTeams,
   type BalancingProblem,
   type SlotAssignment,
   type TeamPlan,
 } from './core/problem';
+import { analyzePool, type PoolAnalysis } from './core/pool-analysis';
 import { roleRating } from './core/ratings';
 import { createRng } from './core/rng';
 import type { BalancerPlayerInput } from './dto/balancer-input.schema';
@@ -38,17 +41,20 @@ export class BalancerService {
     name: AlgorithmName;
     description: string;
     supportsVariety: boolean;
+    isRandomized: boolean;
   }[] {
     return ALGORITHM_NAMES.map((name) => ({
       name,
       description: ALGORITHMS[name].description,
       supportsVariety: ALGORITHMS[name].findVariants !== undefined,
+      isRandomized: ALGORITHMS[name].isRandomized ?? false,
     }));
   }
 
   /**
-   * How many teams a pool of this size makes: as many full teams as fit (at
-   * least two), or exactly `options.teamCount`. Extra players sit out.
+   * How many teams a pool of this size makes, ignoring roles: as many full
+   * teams as fit (at least two), or exactly `options.teamCount`. Extra players
+   * sit out.
    */
   planTeams(
     playerCount: number,
@@ -59,6 +65,13 @@ export class BalancerService {
       options.composition ?? DEFAULT_COMPOSITION,
       options.teamCount,
     );
+  }
+
+  analyzePool(
+    players: BalancerPlayerInput[],
+    composition: RoleComposition,
+  ): PoolAnalysis {
+    return analyzePool(players, composition);
   }
 
   isAlgorithmName(value: string): value is AlgorithmName {
@@ -73,9 +86,9 @@ export class BalancerService {
     players: BalancerPlayerInput[],
     options: BalancerOptions = {},
   ): BalancedTeams {
-    const problem = this.createProblem(players, options);
     const name = options.algorithm ?? DEFAULT_ALGORITHM;
     const algorithm = ALGORITHMS[name];
+    const problem = this.createProblem(players, options);
 
     if (!algorithm.supports(problem)) {
       throw new InvalidBalancerInputError(
@@ -115,10 +128,10 @@ export class BalancerService {
       );
     }
 
-    const tolerance = this.toleranceFor(
-      problem,
-      options.variety?.toleranceFactor ?? VARIETY_LEVELS[DEFAULT_VARIETY_LEVEL],
-    );
+    const tolerance =
+      meanBestRating(problem) *
+      (options.variety?.toleranceFactor ??
+        VARIETY_LEVELS[DEFAULT_VARIETY_LEVEL]);
     const variants = algorithm.findVariants(problem, tolerance);
     const random =
       options.seed === undefined ? Math.random : createRng(options.seed);
@@ -134,23 +147,6 @@ export class BalancerService {
     };
   }
 
-  private toleranceFor(problem: BalancingProblem, factor: number): number {
-    const { players, roleWeights } = problem;
-    const meanBestRating =
-      players.reduce(
-        (sum, player) =>
-          sum +
-          Math.max(
-            ...ROLES.map(
-              (role) => (roleRating(player, role) ?? 0) * roleWeights[role],
-            ),
-          ),
-        0,
-      ) / players.length;
-
-    return meanBestRating * factor;
-  }
-
   private createProblem(
     players: BalancerPlayerInput[],
     options: BalancerOptions,
@@ -158,6 +154,8 @@ export class BalancerService {
     return createProblem(players, {
       composition: options.composition ?? DEFAULT_COMPOSITION,
       teamCount: options.teamCount,
+      maxTeamCount: options.maxTeamCount,
+      priorities: options.priorities,
       roleWeights: { ...DEFAULT_ROLE_WEIGHTS, ...options.roleWeights },
       weights: { ...DEFAULT_WEIGHTS, ...options.weights },
       seed: options.seed ?? DEFAULT_SEED,
@@ -192,6 +190,14 @@ export class BalancerService {
       .sort((a, b) => a - b)
       .map((index) => problem.players[index]);
 
-    return { algorithm, teams, bench, metrics };
+    const total = problem.priorities.reduce((sum, value) => sum + value, 0);
+
+    return {
+      algorithm,
+      teams,
+      bench,
+      metrics,
+      priority: { played: problem.requiredPriority, total },
+    };
   }
 }

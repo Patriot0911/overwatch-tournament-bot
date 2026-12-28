@@ -10,10 +10,17 @@ import type { BalancerPlayerInput } from '../dto/balancer-input.schema';
 export interface BalancerOptions {
   algorithm?: AlgorithmName;
   /**
-   * Exactly this many teams. When omitted, as many full teams as the players
-   * allow (at least two); the rest of the players sit out.
+   * Exactly this many teams. When omitted, as many as the players can really
+   * form with their roles (at least two); the rest of the players sit out.
    */
   teamCount?: number;
+  /** Upper bound for the number of teams when `teamCount` is omitted. */
+  maxTeamCount?: number;
+  /**
+   * By Discord id; missing means 0. The players with the highest total priority
+   * play, whatever that does to the balance.
+   */
+  priorities?: Record<string, number>;
   composition?: RoleComposition;
   roleWeights?: Partial<RoleWeights>;
   weights?: Partial<ObjectiveWeights>;
@@ -65,6 +72,8 @@ export interface BalancedTeams {
   /** Players left out because they did not fit into a full team. */
   bench: BalancerPlayerInput[];
   metrics: BalanceMetrics;
+  /** Priority points of the players who play, and of the whole pool. */
+  priority: { played: number; total: number };
   /** Present when the split was picked from several variants. */
   variety?: VarietyInfo;
 }
