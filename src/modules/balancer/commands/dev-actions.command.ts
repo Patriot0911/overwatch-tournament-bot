@@ -10,6 +10,7 @@ import {
   type Message,
   type ModalSubmitInteraction,
 } from 'discord.js';
+import { t } from '../../../i18n';
 import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { ModalSubmit } from '../../discord/decorators/modal.decorator';
 import { SelectMenu } from '../../discord/decorators/select-menu.decorator';
@@ -25,7 +26,6 @@ import {
   MESSAGE_CONTENT_LIMIT,
   MODAL_INPUT_VALUE_LIMIT,
   RESPAWN_BUTTON_ID,
-  SESSION_EXPIRED_MESSAGE,
   SET_OWNER_BUTTON_ID,
   SET_OWNER_SELECT_ID,
 } from '../balancer.constants';
@@ -102,7 +102,7 @@ export class DevActionsCommand {
     if (!user) return;
     if (user.bot) {
       await interaction.reply({
-        content: 'A bot cannot own the balancer.',
+        content: t().dev.botOwner,
         ephemeral: true,
       });
       return;
@@ -131,8 +131,7 @@ export class DevActionsCommand {
     const newMessage = await this.postBalancer(interaction);
     if (!newMessage) {
       await interaction.reply({
-        content:
-          'Could not post a new message in this channel. Check that the bot is allowed to send messages here.',
+        content: t().dev.respawnFailed,
         ephemeral: true,
       });
       return;
@@ -149,7 +148,7 @@ export class DevActionsCommand {
       this.devPanel(interaction.message.id, players.length),
     );
     await interaction.followUp({
-      content: `Respawned: ${newMessage.url}`,
+      content: t().dev.respawned(newMessage.url),
       ephemeral: true,
     });
 
@@ -171,8 +170,7 @@ export class DevActionsCommand {
     }
 
     await interaction.reply({
-      content:
-        'The list is too long for a message, so it is attached as a file.',
+      content: t().dev.jsonAttached,
       files: [
         new AttachmentBuilder(Buffer.from(json, 'utf8'), {
           name: 'balancer-players.json',
@@ -189,7 +187,7 @@ export class DevActionsCommand {
 
     const input = new TextInputBuilder()
       .setCustomId(APPLY_JSON_INPUT_ID)
-      .setLabel('Players JSON (replaces the whole list)')
+      .setLabel(t().forms.playersJsonReplace)
       .setStyle(TextInputStyle.Paragraph)
       .setRequired(true);
 
@@ -198,7 +196,7 @@ export class DevActionsCommand {
 
     const modal = new ModalBuilder()
       .setCustomId(`${APPLY_JSON_MODAL_ID}:apply`)
-      .setTitle('Apply JSON')
+      .setTitle(t().forms.applyJsonTitle)
       .addComponents(
         new ActionRowBuilder<TextInputBuilder>().addComponents(input),
       );
@@ -218,7 +216,7 @@ export class DevActionsCommand {
     );
     if (!parsedJson) {
       await interaction.reply({
-        content: 'Invalid JSON. The list was not changed.',
+        content: t().validation.invalidJsonUnchanged,
         ephemeral: true,
       });
       return;
@@ -228,7 +226,7 @@ export class DevActionsCommand {
     if (!result.success) {
       await this.issueReport.reply(
         interaction,
-        'Invalid players data, the list was not changed:',
+        t().validation.invalidPlayersUnchanged,
         result.error,
       );
       return;
@@ -238,7 +236,7 @@ export class DevActionsCommand {
     const players = this.sessionStore.replacePlayers(sessionId, result.data);
     if (!players) {
       await interaction.reply({
-        content: SESSION_EXPIRED_MESSAGE,
+        content: t().common.sessionExpired,
         ephemeral: true,
       });
       return;
@@ -251,7 +249,7 @@ export class DevActionsCommand {
       ),
     );
     await interaction.followUp({
-      content: `Applied ${players.length} player(s).`,
+      content: t().dev.applied(players.length),
       ephemeral: true,
     });
     this.publicList.changed(interaction.message.id);

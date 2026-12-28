@@ -6,6 +6,7 @@ import {
   type ChatInputCommandInteraction,
   type MessageComponentInteraction,
 } from 'discord.js';
+import { t } from '../../i18n';
 import { ButtonClick } from '../discord/decorators/button.decorator';
 import { Command } from '../discord/decorators/command.decorator';
 import { SelectMenu } from '../discord/decorators/select-menu.decorator';
@@ -65,8 +66,7 @@ export class MapsCommand {
     const drawnBy = interaction.message.interactionMetadata?.user.id;
     if (drawnBy !== interaction.user.id && !this.canManage(interaction)) {
       await interaction.reply({
-        content:
-          'Only the person who drew this map, the person who set up the maps and administrators can change it.',
+        content: t().maps.drawerOnly,
         ephemeral: true,
       });
       return;
@@ -122,7 +122,7 @@ export class MapsCommand {
     if (!isMapMode(mode)) return;
     if (!pool.setMaps(mode, interaction.values)) {
       await interaction.reply({
-        content: 'At least one map must stay in the pool.',
+        content: t().maps.lastMap,
         ephemeral: true,
       });
       return;
@@ -144,7 +144,7 @@ export class MapsCommand {
     if (!(await this.authorize(interaction))) return;
 
     await interaction.update({
-      content: 'The map randomizer is closed.',
+      content: t().maps.closed,
       embeds: [],
       components: [],
     });
@@ -192,9 +192,7 @@ export class MapsCommand {
       return this.randomizers.poolOf(channelId);
 
     await interaction.reply({
-      content: isOpen
-        ? 'Only administrators or the person who set up this randomizer can use it.'
-        : 'This map randomizer is no longer active. Please run /setup-maps again.',
+      content: isOpen ? t().maps.managersOnly : t().maps.inactive,
       ephemeral: true,
     });
     return undefined;

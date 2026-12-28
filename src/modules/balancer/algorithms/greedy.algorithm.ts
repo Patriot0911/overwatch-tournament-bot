@@ -17,8 +17,6 @@ import type { BalancerAlgorithm } from './balancer-algorithm.interface';
  */
 export class GreedyAlgorithm implements BalancerAlgorithm {
   readonly name = 'greedy';
-  readonly description =
-    'Greedy: most valuable role-weighted player first, to the weakest team with a free slot in that role.';
 
   supports(): boolean {
     return true;

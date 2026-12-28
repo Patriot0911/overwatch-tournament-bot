@@ -8,6 +8,7 @@ import {
   TextInputStyle,
   escapeMarkdown,
 } from 'discord.js';
+import { inPublicLocale, t } from '../../../i18n';
 import {
   ADD_PLAYER_BUTTON_ID,
   BACK_BUTTON_ID,
@@ -27,7 +28,6 @@ import {
   JOIN_BUTTON_ID,
   LEAVE_BUTTON_ID,
   REMOVE_PLAYER_BUTTON_ID,
-  ROLE_DISPLAY,
   ROLES,
   SELECT_OPTION_TEXT_LIMIT,
   SETTINGS_BUTTON_ID,
@@ -42,6 +42,7 @@ import { formatAvailability, formatPriorities } from './availability';
 import { formatComposition } from './composition';
 import { buildPagerRow, clampPage } from './pager.view';
 import { buildPlayerTable } from './player-table';
+import { roleEmoji } from './role-emoji';
 import { truncate } from './text';
 
 const MAX_TITLE_NAME_LENGTH = 100;
@@ -60,11 +61,11 @@ export function buildListEmbed(
   details?: PublicListDetails,
 ): EmbedBuilder {
   return baseEmbed()
-    .setTitle('⚖️ Balance list')
+    .setTitle(`⚖️ ${t().list.title}`)
     .setDescription(
       buildListDescription(players, settings, {
         details,
-        emptyHint: 'Press **Join** to sign up.',
+        emptyText: t().list.emptyPublic,
       }).text,
     );
 }
@@ -74,25 +75,27 @@ export function buildPublicMessage(
   settings: SessionSettings,
   details?: PublicListDetails,
 ) {
-  const { hidden } = buildListDescription(players, settings, { details });
-  return {
-    embeds: [buildListEmbed(players, settings, details)],
-    components: [buildPublicButtonsRow(hidden > 0)],
-  };
+  return inPublicLocale(() => {
+    const { hidden } = buildListDescription(players, settings, { details });
+    return {
+      embeds: [buildListEmbed(players, settings, details)],
+      components: [buildPublicButtonsRow(hidden > 0)],
+    };
+  });
 }
 
 export function buildClosedMessage(
   players: BalancerPlayerInput[],
   settings: SessionSettings,
 ) {
-  return {
+  return inPublicLocale(() => ({
     embeds: [
       baseEmbed()
-        .setTitle('⚖️ Balance list · session ended')
+        .setTitle(`⚖️ ${t().list.endedTitle}`)
         .setDescription(buildListDescription(players, settings).text),
     ],
     components: [],
-  };
+  }));
 }
 
 export function buildManagerMessage(
@@ -128,7 +131,7 @@ export function buildFullListMessage(
   return {
     embeds: [
       baseEmbed()
-        .setTitle(`⚖️ Full list · page ${page + 1} of ${totalPages}`)
+        .setTitle(`⚖️ ${t().list.fullTitle(page + 1, totalPages)}`)
         .setDescription(table),
     ],
     components: [buildPagerRow(FULL_LIST_PAGE_BUTTON_ID, page, totalPages)],
@@ -141,15 +144,15 @@ function buildPublicButtonsRow(
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`${JOIN_BUTTON_ID}:join`)
-      .setLabel('Join')
+      .setLabel(t().buttons.join)
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
       .setCustomId(`${LEAVE_BUTTON_ID}:leave`)
-      .setLabel('Leave')
+      .setLabel(t().buttons.leave)
       .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId(`${CALL_MANAGER_BUTTON_ID}:call`)
-      .setLabel('Call Manager')
+      .setLabel(t().buttons.callManager)
       .setStyle(ButtonStyle.Secondary),
   );
 
@@ -157,7 +160,7 @@ function buildPublicButtonsRow(
     row.addComponents(
       new ButtonBuilder()
         .setCustomId(`${FULL_LIST_BUTTON_ID}:open`)
-        .setLabel('Show full list')
+        .setLabel(t().buttons.showFullList)
         .setStyle(ButtonStyle.Secondary),
     );
   }
@@ -170,26 +173,26 @@ function buildManagerButtonsRow(
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`${ADD_PLAYER_BUTTON_ID}:add`)
-      .setLabel('Add Player')
+      .setLabel(t().buttons.addPlayer)
       .setStyle(ButtonStyle.Success),
     new ButtonBuilder()
       .setCustomId(`${EDIT_LIST_BUTTON_ID}:0`)
-      .setLabel('Edit List')
+      .setLabel(t().buttons.editList)
       .setStyle(ButtonStyle.Primary)
       .setDisabled(players.length === 0),
     new ButtonBuilder()
       .setCustomId(`${BALANCE_BUTTON_ID}:open`)
-      .setLabel('Balance')
+      .setLabel(t().buttons.balance)
       .setStyle(ButtonStyle.Primary)
       .setDisabled(players.length < 2),
     new ButtonBuilder()
       .setCustomId(`${SETTINGS_BUTTON_ID}:open`)
-      .setLabel('Settings')
+      .setLabel(t().buttons.settings)
       .setEmoji('⚙️')
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(`${DEV_BUTTON_ID}:open`)
-      .setLabel('Dev')
+      .setLabel(t().buttons.dev)
       .setEmoji('🛠️')
       .setStyle(ButtonStyle.Secondary),
   );
@@ -216,7 +219,7 @@ export function buildEditListComponents(
     new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
       new StringSelectMenuBuilder()
         .setCustomId(`${EDIT_LIST_SELECT_ID}:${page}`)
-        .setPlaceholder('Select a player to edit or remove')
+        .setPlaceholder(t().list.selectPlayer)
         .addOptions(
           pagePlayers.map((player) => ({
             label: truncate(player.username, SELECT_OPTION_TEXT_LIMIT),
@@ -233,7 +236,7 @@ export function buildEditListComponents(
   ).addComponents(
     new ButtonBuilder()
       .setCustomId(`${BACK_BUTTON_ID}:main`)
-      .setLabel('Back')
+      .setLabel(t().buttons.back)
       .setStyle(ButtonStyle.Secondary),
   );
 
@@ -248,15 +251,15 @@ export function buildPlayerActionsRow(
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`${EDIT_PLAYER_BUTTON_ID}:${playerRef}`)
-      .setLabel('Edit ranks')
+      .setLabel(t().buttons.editRanks)
       .setStyle(ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(`${REMOVE_PLAYER_BUTTON_ID}:${playerRef}`)
-      .setLabel('Remove player')
+      .setLabel(t().buttons.removePlayer)
       .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
       .setCustomId(`${BACK_BUTTON_ID}:main`)
-      .setLabel('Back')
+      .setLabel(t().buttons.back)
       .setStyle(ButtonStyle.Secondary),
   );
 }
@@ -318,7 +321,7 @@ function playerRanksText(
     return rating === undefined
       ? []
       : [
-          `${ROLE_DISPLAY[role].label} ${rankDisplay === 'number' ? rating : formatRankValue(rating)}`,
+          `${t().roles[role]} ${rankDisplay === 'number' ? rating : formatRankValue(rating)}`,
         ];
   }).join(' · ');
 }
@@ -328,20 +331,19 @@ function playerRoleLines(player: BalancerPlayerInput): string[] {
     const rating = player[role];
     if (rating === undefined) return [];
 
-    const { emoji, label } = ROLE_DISPLAY[role];
-    return [`${emoji} ${label} · **${formatRankValue(rating)}** \`${rating}\``];
+    return [
+      `${roleEmoji(role)} ${t().roles[role]} · **${formatRankValue(rating)}** \`${rating}\``,
+    ];
   });
 }
 
 function buildListSummary(players: BalancerPlayerInput[]): string {
-  const count = players.length;
   const roleCounts = ROLES.map((role) => {
-    const { emoji } = ROLE_DISPLAY[role];
     const capable = players.filter((player) => player[role] !== undefined);
-    return `${emoji} **${capable.length}**`;
+    return `${roleEmoji(role)} **${capable.length}**`;
   }).join(' · ');
 
-  return `👥 **${count}** player${count === 1 ? '' : 's'} · can play ${roleCounts}`;
+  return `👥 ${t().list.summary(players.length, roleCounts)}`;
 }
 
 // Players that do not fit into the embed are still in the list, only hidden.
@@ -350,13 +352,13 @@ function buildListDescription(
   settings: SessionSettings,
   {
     details,
-    emptyHint = '',
-  }: { details?: PublicListDetails; emptyHint?: string } = {},
+    emptyText = t().list.empty,
+  }: { details?: PublicListDetails; emptyText?: string } = {},
 ): { text: string; hidden: number } {
   const summary = `${buildListSummary(players)}\n${formatComposition(settings.composition)}`;
   if (players.length === 0) {
     return {
-      text: `${summary}\n\n*${emptyHint ? `No players yet. ${emptyHint}` : 'No players.'}*`,
+      text: `${summary}\n\n*${emptyText}*`,
       hidden: 0,
     };
   }
@@ -381,7 +383,7 @@ function buildListDescription(
       moreNoteReserve,
   });
   const hidden = players.length - shown;
-  const note = hidden > 0 ? `\n*…and ${hidden} more player(s)*` : '';
+  const note = hidden > 0 ? `\n*${t().list.more(hidden)}*` : '';
 
   return { text: `${summary}\n${table}${note}${footer}`, hidden };
 }

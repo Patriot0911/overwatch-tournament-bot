@@ -4,7 +4,7 @@ Files: `src/modules/discord/`. For concrete ids see [interaction-map.md](interac
 
 ## Client
 
-`discord.provider.ts` provides `DISCORD_CLIENT` with only the `Guilds` intent: no member list, no message content. Not exported from `DiscordModule`.
+`discord.provider.ts` provides `DISCORD_CLIENT` with the `Guilds` and `GuildExpressions` (server emojis) intents, neither privileged: no member list, no message content. Not exported from `DiscordModule`.
 
 ## Decorators
 
@@ -24,6 +24,12 @@ Files: `src/modules/discord/`. For concrete ids see [interaction-map.md](interac
 - Two handlers with the same key: the last one silently wins.
 - An unknown id is ignored without a log or reply.
 - An error in an interaction handler is logged and the user gets a private generic message (`interaction-error.ts`). Event listeners have no error handling.
+
+## Server emojis
+
+Handlers run inside `runInGuild` (`guild-context.ts`), so views can call `findGuildEmoji(name)`; it reads the gateway cache. Role emojis go through `roleEmoji(role)` in `balancer/views/role-emoji.ts`: it uses `uaow_tanks`, `uaow_dps`, `uaow_heal` when the server has them, and 🔵 🔴 🟢 otherwise. The names are in `balancer.constants.ts`.
+
+A code like `<:uaow_tanks:123…>` counts in full towards Discord limits, so results with very many players use the standard emojis. Select menus and forms cannot show custom emojis in text.
 
 ## Adding a handler
 

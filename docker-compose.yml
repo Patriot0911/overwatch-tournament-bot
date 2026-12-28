@@ -50,6 +50,7 @@ services:
     environment:
       <<: *database-env
       NODE_ENV: production
+      BOT_LOCALE: ${BOT_LOCALE:-uk}
       DISCORD_TOKEN: ${DISCORD_TOKEN:?}
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?}
     depends_on:

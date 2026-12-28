@@ -5,6 +5,7 @@ import {
   EmbedBuilder,
   StringSelectMenuBuilder,
 } from 'discord.js';
+import { inPublicLocale, t } from '../../i18n';
 import { MAP_CATALOG, MAP_MODES, modeOf, type MapMode } from './map-catalog';
 import type { MapPool } from './map-pool';
 import {
@@ -28,30 +29,30 @@ export function formatMap(map: string): string {
 
 /** One drawn map, posted as a message of its own. */
 export function buildDrawnMapMessage(map: string) {
-  return {
+  return inPublicLocale(() => ({
     embeds: [baseEmbed(`🗺️ ${map}`).setDescription(modeLabel(modeOf(map)))],
     components: [
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
           .setCustomId(`${ANOTHER_MAP_BUTTON_ID}:draw`)
-          .setLabel('Another map')
+          .setLabel(t().buttons.anotherMap)
           .setEmoji('🎲')
           .setStyle(ButtonStyle.Secondary),
       ),
     ],
-  };
+  }));
 }
 
 export function buildRandomizerMessage(pool: MapPool) {
   const recent = pool.recent(RECENT_MAPS_SHOWN);
 
-  return {
+  return inPublicLocale(() => ({
     embeds: [
-      baseEmbed(`🗺️ Maps of this channel · ${pool.size}`).setDescription(
+      baseEmbed(`🗺️ ${t().maps.title(pool.size)}`).setDescription(
         [
           ...formatPool(pool),
           ...(recent.length > 0
-            ? ['', `Last drawn: ${recent.join(', ')}`]
+            ? ['', t().maps.lastDrawn(recent.join(', '))]
             : []),
         ].join('\n'),
       ),
@@ -60,30 +61,28 @@ export function buildRandomizerMessage(pool: MapPool) {
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
           .setCustomId(`${RANDOM_MAP_BUTTON_ID}:draw`)
-          .setLabel('Random map')
+          .setLabel(t().buttons.randomMap)
           .setEmoji('🎲')
           .setStyle(ButtonStyle.Success),
         new ButtonBuilder()
           .setCustomId(`${MAP_FILTER_BUTTON_ID}:open`)
-          .setLabel('Choose maps')
+          .setLabel(t().buttons.chooseMaps)
           .setEmoji('⚙️')
           .setStyle(ButtonStyle.Secondary),
       ),
     ],
-  };
+  }));
 }
 
 export function buildClosedRandomizerMessage(reason: 'moved' | 'closed') {
-  return {
+  return inPublicLocale(() => ({
     embeds: [
-      baseEmbed('🗺️ Maps of this channel · closed').setDescription(
-        reason === 'moved'
-          ? 'It was set up again in a newer message in this channel.'
-          : 'Run `/setup-maps` to open it again.',
+      baseEmbed(`🗺️ ${t().maps.closedTitle}`).setDescription(
+        reason === 'moved' ? t().maps.moved : t().maps.reopen,
       ),
     ],
     components: [],
-  };
+  }));
 }
 
 /** Private screen; `openMode` is the mode whose maps are listed. */
@@ -92,7 +91,7 @@ export function buildMapFilterMessage(pool: MapPool, openMode?: MapMode) {
     new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
       new StringSelectMenuBuilder()
         .setCustomId(`${MAP_MODES_SELECT_ID}:${openMode ?? ''}`)
-        .setPlaceholder('Map types to play')
+        .setPlaceholder(t().maps.typesPlaceholder)
         .setMinValues(1)
         .setMaxValues(MAP_MODES.length)
         .addOptions(
@@ -100,7 +99,7 @@ export function buildMapFilterMessage(pool: MapPool, openMode?: MapMode) {
             ...modeOption(mode),
             description: MAP_CATALOG[mode].isStandard
               ? undefined
-              : 'Not in Quick Play or Competitive, for custom games',
+              : t().maps.customOnly,
             default: pool.enabledIn(mode).length > 0,
           })),
         ),
@@ -108,12 +107,15 @@ export function buildMapFilterMessage(pool: MapPool, openMode?: MapMode) {
     new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
       new StringSelectMenuBuilder()
         .setCustomId(`${MAP_MODE_DETAILS_SELECT_ID}:open`)
-        .setPlaceholder('Pick single maps of a type…')
+        .setPlaceholder(t().maps.detailsPlaceholder)
         .addOptions(
           MAP_MODES.map((mode) => ({
             ...modeOption(mode),
-            label: `Maps of ${MAP_CATALOG[mode].label}`,
-            description: `${pool.enabledIn(mode).length} of ${MAP_CATALOG[mode].maps.length} in the pool`,
+            label: t().maps.mapsOf(MAP_CATALOG[mode].label),
+            description: t().maps.inPool(
+              pool.enabledIn(mode).length,
+              MAP_CATALOG[mode].maps.length,
+            ),
             default: mode === openMode,
           })),
         ),
@@ -127,7 +129,7 @@ export function buildMapFilterMessage(pool: MapPool, openMode?: MapMode) {
       new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
         new StringSelectMenuBuilder()
           .setCustomId(`${MAP_LIST_SELECT_ID}:${openMode}`)
-          .setPlaceholder(`No ${label} maps`)
+          .setPlaceholder(t().maps.noMaps(label))
           .setMinValues(0)
           .setMaxValues(maps.length)
           .addOptions(
@@ -145,23 +147,19 @@ export function buildMapFilterMessage(pool: MapPool, openMode?: MapMode) {
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
         .setCustomId(`${MAP_RESET_BUTTON_ID}:reset`)
-        .setLabel('All standard maps')
+        .setLabel(t().buttons.allStandardMaps)
         .setStyle(ButtonStyle.Primary),
       new ButtonBuilder()
         .setCustomId(`${MAP_CLOSE_BUTTON_ID}:close`)
-        .setLabel('Close randomizer')
+        .setLabel(t().buttons.closeRandomizer)
         .setStyle(ButtonStyle.Danger),
     ),
   );
 
   return {
     embeds: [
-      baseEmbed(`⚙️ Maps to play · ${pool.size}`).setDescription(
-        [
-          ...formatPool(pool),
-          '',
-          '*Tick the map types in the first menu. To drop single maps, open their type in the second one. Changes apply at once.*',
-        ].join('\n'),
+      baseEmbed(`⚙️ ${t().maps.filterTitle(pool.size)}`).setDescription(
+        [...formatPool(pool), '', `*${t().maps.filterHelp}*`].join('\n'),
       ),
     ],
     components: rows,
@@ -175,7 +173,7 @@ function formatPool(pool: MapPool): string[] {
 
     const isComplete = enabled.length === MAP_CATALOG[mode].maps.length;
     return [
-      `${modeLabel(mode)}: ${isComplete ? `all ${enabled.length}` : enabled.join(', ')}`,
+      `${modeLabel(mode)}: ${isComplete ? t().maps.all(enabled.length) : enabled.join(', ')}`,
     ];
   });
 }

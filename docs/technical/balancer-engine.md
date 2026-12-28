@@ -9,7 +9,7 @@ Rules it implements: [../business/team-balancing.md](../business/team-balancing.
 | `balanceTeams(players, options?)` | `BalancedTeams`; throws `InvalidBalancerInputError` |
 | `planTeams(playerCount, options?)` | team count, team size, bench size, whether there are enough players; ignores roles |
 | `analyzePool(players, composition)` | `PoolAnalysis`: real team count, what limits it, line-ups and splits per team count |
-| `listAlgorithms()` | name, description, `supportsVariety`, `isRandomized` |
+| `listAlgorithms()` | name, `supportsVariety`, `isRandomized` |
 | `isAlgorithmName(value)` | type guard |
 | `compareAlgorithms(players, options?)` | results of all suitable algorithms, best first; not called in `src/` |
 

@@ -12,6 +12,7 @@ import {
   type ModalSubmitInteraction,
   type RESTPostAPIChatInputApplicationCommandsJSONBody,
 } from 'discord.js';
+import { resolveLocale, runWithLocale } from '../../i18n';
 import type { AppConfig } from '../../config/config.schema';
 import { AUTOCOMPLETE_METADATA } from './decorators/autocomplete.decorator';
 import { BUTTON_METADATA } from './decorators/button.decorator';
@@ -23,6 +24,7 @@ import { DISCORD_EVENT_METADATA } from './decorators/discord-event.decorator';
 import { MODAL_METADATA } from './decorators/modal.decorator';
 import { SELECT_MENU_METADATA } from './decorators/select-menu.decorator';
 import { DISCORD_CLIENT } from './discord.constants';
+import { runInGuild } from './guild-context';
 import { replyWithError } from './interaction-error';
 
 @Injectable()
@@ -195,7 +197,11 @@ export class DiscordExplorer implements OnModuleInit {
     }
 
     this.client.on('interactionCreate', (interaction: Interaction) =>
-      this.dispatchInteraction(interaction),
+      runWithLocale(resolveLocale(interaction.locale), () =>
+        runInGuild(interaction.guild, () =>
+          this.dispatchInteraction(interaction),
+        ),
+      ),
     );
   }
 

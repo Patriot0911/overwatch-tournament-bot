@@ -5,6 +5,7 @@ import {
   UserSelectMenuBuilder,
   type EmbedBuilder,
 } from 'discord.js';
+import { inPublicLocale, t } from '../../../i18n';
 import {
   APPLY_JSON_BUTTON_ID,
   BACK_BUTTON_ID,
@@ -19,7 +20,7 @@ import {
 import { baseEmbed } from './balance-list.view';
 
 function ownerLine(ownerId: string | undefined): string {
-  return `👑 Owner: ${ownerId ? `<@${ownerId}>` : '*unknown*'}`;
+  return `👑 ${t().dev.owner(ownerId && `<@${ownerId}>`)}`;
 }
 
 export function buildDevPanelEmbed(
@@ -27,17 +28,17 @@ export function buildDevPanelEmbed(
   ownerId: string | undefined,
 ): EmbedBuilder {
   return baseEmbed()
-    .setTitle('🛠️ Dev actions')
+    .setTitle(`🛠️ ${t().dev.title}`)
     .setDescription(
       [
-        `👥 **${playerCount}** player(s) in the list`,
+        `👥 ${t().dev.players(playerCount)}`,
         ownerLine(ownerId),
         '',
-        '📋 **Copy JSON**: post the current list as JSON',
-        '📥 **Apply JSON**: replace the whole list with a JSON array',
-        '🔁 **Respawn**: post the balancer again at the bottom of the channel and close the old message',
-        '👑 **Set owner**: choose who can manage this balancer besides admins',
-        '⛔ **End session**: close the public message and discard the list (asks to confirm)',
+        `📋 ${t().dev.copyJsonHelp}`,
+        `📥 ${t().dev.applyJsonHelp}`,
+        `🔁 ${t().dev.respawnHelp}`,
+        `👑 ${t().dev.setOwnerHelp}`,
+        `⛔ ${t().dev.endSessionHelp}`,
       ].join('\n'),
     );
 }
@@ -50,34 +51,34 @@ export function buildDevPanelRows(): [
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
         .setCustomId(`${COPY_JSON_BUTTON_ID}:copy`)
-        .setLabel('Copy JSON')
+        .setLabel(t().buttons.copyJson)
         .setEmoji('📋')
         .setStyle(ButtonStyle.Primary),
       new ButtonBuilder()
         .setCustomId(`${APPLY_JSON_BUTTON_ID}:apply`)
-        .setLabel('Apply JSON')
+        .setLabel(t().buttons.applyJson)
         .setEmoji('📥')
         .setStyle(ButtonStyle.Primary),
       new ButtonBuilder()
         .setCustomId(`${RESPAWN_BUTTON_ID}:respawn`)
-        .setLabel('Respawn')
+        .setLabel(t().buttons.respawn)
         .setEmoji('🔁')
         .setStyle(ButtonStyle.Primary),
       new ButtonBuilder()
         .setCustomId(`${SET_OWNER_BUTTON_ID}:open`)
-        .setLabel('Set owner')
+        .setLabel(t().buttons.setOwner)
         .setEmoji('👑')
         .setStyle(ButtonStyle.Primary),
     ),
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
         .setCustomId(`${END_SESSION_BUTTON_ID}:ask`)
-        .setLabel('End session')
+        .setLabel(t().buttons.endSession)
         .setEmoji('⛔')
         .setStyle(ButtonStyle.Danger),
       new ButtonBuilder()
         .setCustomId(`${BACK_BUTTON_ID}:main`)
-        .setLabel('Back')
+        .setLabel(t().buttons.back)
         .setStyle(ButtonStyle.Secondary),
     ),
   ];
@@ -85,21 +86,21 @@ export function buildDevPanelRows(): [
 
 export function buildSetOwnerEmbed(ownerId: string | undefined): EmbedBuilder {
   return baseEmbed()
-    .setTitle('👑 Set owner')
+    .setTitle(`👑 ${t().buttons.setOwner}`)
     .setDescription(
       [
         ownerLine(ownerId),
         '',
-        'Pick the user who should be able to open the manager of this balancer (admins always can).',
-        '*If you are the owner and not an admin, you lose access once you pick someone else.*',
+        t().dev.pickOwner,
+        `*${t().dev.pickOwnerWarning}*`,
       ].join('\n'),
     );
 }
 
 export function buildOwnershipTransferredEmbed(ownerId: string): EmbedBuilder {
   return baseEmbed()
-    .setTitle('👑 Ownership transferred')
-    .setDescription(`<@${ownerId}> now manages this balancer.`);
+    .setTitle(`👑 ${t().dev.transferredTitle}`)
+    .setDescription(t().dev.transferred(`<@${ownerId}>`));
 }
 
 export function buildSetOwnerComponents(): [
@@ -110,14 +111,14 @@ export function buildSetOwnerComponents(): [
     new ActionRowBuilder<UserSelectMenuBuilder>().addComponents(
       new UserSelectMenuBuilder()
         .setCustomId(`${SET_OWNER_SELECT_ID}:pick`)
-        .setPlaceholder('Select the new owner')
+        .setPlaceholder(t().dev.ownerPlaceholder)
         .setMinValues(1)
         .setMaxValues(1),
     ),
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
         .setCustomId(`${DEV_BUTTON_ID}:open`)
-        .setLabel('Cancel')
+        .setLabel(t().buttons.cancel)
         .setStyle(ButtonStyle.Secondary),
     ),
   ];
@@ -125,44 +126,34 @@ export function buildSetOwnerComponents(): [
 
 export function buildEndSessionConfirmEmbed(playerCount: number): EmbedBuilder {
   return baseEmbed()
-    .setTitle('⚠️ End the session?')
-    .setDescription(
-      [
-        'This will:',
-        '• remove **Join**, **Leave** and **Call Manager** from the public message (it stays as the final list)',
-        `• discard the list of **${playerCount}** player(s)`,
-        '',
-        '**This cannot be undone.** Use **Copy JSON** first if you may need the list again.',
-      ].join('\n'),
-    );
+    .setTitle(`⚠️ ${t().dev.endTitle}`)
+    .setDescription(t().dev.endWarning(playerCount));
 }
 
 export function buildEndSessionConfirmRow(): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`${DEV_BUTTON_ID}:open`)
-      .setLabel('Cancel')
+      .setLabel(t().buttons.cancel)
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(`${END_SESSION_CONFIRM_BUTTON_ID}:confirm`)
-      .setLabel('Yes, end session')
+      .setLabel(t().buttons.endSessionConfirm)
       .setStyle(ButtonStyle.Danger),
   );
 }
 
 export function buildSessionEndedEmbed(): EmbedBuilder {
   return baseEmbed()
-    .setTitle('✅ Session ended')
-    .setDescription(
-      'The public message is now closed and the list was discarded.',
-    );
+    .setTitle(`✅ ${t().dev.endedTitle}`)
+    .setDescription(t().dev.ended);
 }
 
 /** Replaces the old public message after the balancer was posted again. */
 export function buildMovedEmbed(newMessageUrl: string): EmbedBuilder {
-  return baseEmbed()
-    .setTitle('⚖️ Balance list · moved')
-    .setDescription(
-      `This balancer was posted again further down the channel.\n[Jump to the current message](${newMessageUrl})`,
-    );
+  return inPublicLocale(() =>
+    baseEmbed()
+      .setTitle(`⚖️ ${t().list.movedTitle}`)
+      .setDescription(t().list.moved(newMessageUrl)),
+  );
 }

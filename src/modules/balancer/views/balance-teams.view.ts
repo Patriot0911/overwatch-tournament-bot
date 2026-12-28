@@ -8,6 +8,7 @@ import {
   type APIEmbed,
   type APIEmbedField,
 } from 'discord.js';
+import { inPublicLocale, t } from '../../../i18n';
 import {
   BEST_BALANCE,
   encodeChoice,
@@ -24,7 +25,7 @@ import {
   EMBED_FIELD_VALUE_LIMIT,
   EMBED_TOTAL_LIMIT,
   REROLL_BUTTON_ID,
-  ROLE_DISPLAY,
+  ROLE_EMOJI,
   ROLES,
   SELECT_OPTION_COUNT_LIMIT,
   SELECT_OPTION_TEXT_LIMIT,
@@ -34,6 +35,7 @@ import {
   VARIETY_LEVELS,
   type AlgorithmName,
   type RankDisplay,
+  type Role,
 } from '../balancer.constants';
 import type { PoolAnalysis, TeamCountOption } from '../core/pool-analysis';
 import { MIN_TEAM_COUNT } from '../core/problem';
@@ -50,15 +52,16 @@ import { baseEmbed } from './balance-list.view';
 import { formatComposition } from './composition';
 import { formatMap } from '../../maps/maps.view';
 import { formatRankCell } from './rank-display';
+import { roleEmoji } from './role-emoji';
 import { buildCompositionButton } from './settings.view';
 import { truncate } from './text';
 
-const MODE_DISPLAY: Record<BalanceMode, { emoji: string; label: string }> = {
-  accurate: { emoji: '🎯', label: 'Accurate' },
-  best: { emoji: '🏆', label: 'Best balance' },
-  varied: { emoji: '🎲', label: 'Varied' },
-  wide: { emoji: '🎲', label: 'Wide' },
-  rotating: { emoji: '♻️', label: 'Random line-up' },
+const MODE_EMOJI: Record<BalanceMode, string> = {
+  accurate: '🎯',
+  best: '🏆',
+  varied: '🎲',
+  wide: '🎲',
+  rotating: '♻️',
 };
 
 /** Value of the team count menu that removes the wanted number. */
@@ -69,19 +72,21 @@ export const UNDO_FROM_CHOOSER = 'chooser';
 
 const MAX_RESULT_NAME_LENGTH = 20;
 
-const MODE_HELP = [
-  '**Pick an algorithm and a mode**',
-  `${MODE_DISPLAY.rotating.emoji} **Guaranteed**: always finds teams, a different line-up each time`,
-  `${MODE_DISPLAY.accurate.emoji} **Accurate**: the single best split found`,
-  `${MODE_DISPLAY.varied.emoji} **Varied**: a random pick among all distinct splits up to ${percent(VARIETY_LEVELS.varied)} off the best`,
-  `${MODE_DISPLAY.wide.emoji} **Wide**: the same, with up to ${percent(VARIETY_LEVELS.wide)} room`,
-  '',
-  `*Players who sat out before play first. Only ${MODE_DISPLAY.best.emoji} **Best balance** ignores that.*`,
-];
+function modeHelp(): string[] {
+  const { chooser } = t();
+  return [
+    `**${chooser.pick}**`,
+    `${MODE_EMOJI.rotating} ${chooser.guaranteedHelp}`,
+    `${MODE_EMOJI.accurate} ${chooser.accurateHelp}`,
+    `${MODE_EMOJI.varied} ${chooser.variedHelp(percent(VARIETY_LEVELS.varied))}`,
+    `${MODE_EMOJI.wide} ${chooser.wideHelp(percent(VARIETY_LEVELS.wide))}`,
+    '',
+    `*${chooser.priorityHelp(MODE_EMOJI.best)}*`,
+  ];
+}
 
 export interface AlgorithmOption {
   name: AlgorithmName;
-  description: string;
   supportsVariety: boolean;
   isRandomized: boolean;
 }
@@ -93,11 +98,6 @@ export interface BalanceChooserInput {
   priorities: Record<string, number>;
   algorithms: AlgorithmOption[];
   canUndoGame: boolean;
-}
-
-function algorithmLabel(name: AlgorithmName): string {
-  const text = name.replace(/-/g, ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function percent(factor: number): string {
@@ -132,18 +132,18 @@ function buildBalanceChooserEmbed({
   const priorityLine = formatPriorities(players, priorities);
 
   return baseEmbed()
-    .setTitle('⚖️ Balance teams')
+    .setTitle(`⚖️ ${t().chooser.title}`)
     .setDescription(
       [
         formatComposition(settings.composition),
-        `👥 **${players.length}** players`,
+        `👥 ${t().chooser.players(players.length)}`,
         ...formatAvailability(state, settings),
         ...(state.status === 'ready'
           ? formatRoleNeeds(state.analysis, settings)
           : []),
         ...(priorityLine ? [priorityLine] : []),
         '',
-        ...MODE_HELP,
+        ...modeHelp(),
       ].join('\n'),
     );
 }
@@ -155,11 +155,10 @@ function formatRoleNeeds(
   const teams = Math.max(MIN_TEAM_COUNT, plannedTeamCount(analysis, settings));
   const lines = ROLES.filter((role) => settings.composition[role] > 0).map(
     (role) => {
-      const { emoji, label } = ROLE_DISPLAY[role];
       const needed = teams * settings.composition[role];
       const available = analysis.available[role];
       const mark = available < needed ? ' ⚠️' : '';
-      return `${emoji} ${label}: need **${needed}**, can play **${available}**${mark}`;
+      return `${roleEmoji(role)} ${t().chooser.roleNeed(t().roles[role], needed, available)}${mark}`;
     },
   );
 
@@ -168,8 +167,8 @@ function formatRoleNeeds(
   );
   if (option?.lineups === 1) {
     lines.push(
-      `⚠️ Only one line-up makes **${teams}** teams: the same people play the same roles every time.` +
-        (teams > MIN_TEAM_COUNT ? ' Choose fewer teams for more variety.' : ''),
+      `⚠️ ${t().chooser.singleLineup(teams)}` +
+        (teams > MIN_TEAM_COUNT ? ` ${t().chooser.fewerTeams}` : ''),
     );
   } else if (option?.lineups !== undefined) {
     lines.push(`🔀 ${formatVariety(option)}`);
@@ -179,7 +178,12 @@ function formatRoleNeeds(
 
 function formatVariety({ lineups, combinations }: TeamCountOption): string {
   if (lineups === undefined || combinations === undefined) return '';
-  return `${formatCount(lineups)} line-up${lineups === 1 ? '' : 's'} · ${formatCount(combinations)} team split${combinations === 1 ? '' : 's'}`;
+  return t().chooser.variety(
+    lineups,
+    formatCount(lineups),
+    combinations,
+    formatCount(combinations),
+  );
 }
 
 function formatCount(count: number): string {
@@ -192,33 +196,33 @@ function buildAlgorithmRow(
   algorithms: AlgorithmOption[],
 ): ActionRowBuilder<StringSelectMenuBuilder> {
   const options = algorithms.flatMap(
-    ({ name, description, supportsVariety, isRandomized }) =>
+    ({ name, supportsVariety, isRandomized }) =>
       modesOf({ supportsVariety, isRandomized }).map((mode) => ({
         label:
           mode === 'rotating'
-            ? algorithmLabel(name)
-            : `${algorithmLabel(name)} · ${MODE_DISPLAY[mode].label}`,
+            ? t().algorithms[name].label
+            : `${t().algorithms[name].label} · ${t().modes[mode]}`,
         description: truncate(
           mode === 'varied' || mode === 'wide'
-            ? `Random pick among distinct splits up to ${percent(VARIETY_LEVELS[mode])} off the best`
-            : description,
+            ? t().chooser.randomPick(percent(VARIETY_LEVELS[mode]))
+            : t().algorithms[name].description,
           SELECT_OPTION_TEXT_LIMIT,
         ),
         value: encodeChoice({ algorithm: name, mode }),
-        emoji: MODE_DISPLAY[mode].emoji,
+        emoji: MODE_EMOJI[mode],
       })),
   );
 
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(`${BALANCE_SELECT_ID}:choose`)
-      .setPlaceholder('Choose algorithm and mode')
+      .setPlaceholder(t().chooser.algorithmPlaceholder)
       .addOptions(options)
       .addOptions({
-        label: MODE_DISPLAY.best.label,
-        description: 'The most even teams, whoever sat out before',
+        label: t().modes.best,
+        description: t().chooser.bestDescription,
         value: encodeChoice(BEST_BALANCE),
-        emoji: MODE_DISPLAY.best.emoji,
+        emoji: MODE_EMOJI.best,
       }),
   );
 }
@@ -239,19 +243,23 @@ function buildTeamCountRow(
     .slice(1 - SELECT_OPTION_COUNT_LIMIT)
     .reverse()
     .map((option) => ({
-      label: `${option.teamCount} teams`,
+      label: t().chooser.teams(option.teamCount),
       description: formatVariety(option) || undefined,
       value: String(option.teamCount),
       default: option.teamCount === wanted,
     }));
 
+  const automatic = t().chooser.maxTeams(maxTeams);
+
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(`${TEAM_COUNT_SELECT_ID}:choose`)
-      .setPlaceholder(`Up to ${wanted} teams`)
+      .setPlaceholder(
+        wanted === undefined ? automatic : t().chooser.upToTeams(wanted),
+      )
       .addOptions(
         {
-          label: `As many teams as possible (${maxTeams})`,
+          label: automatic,
           value: AUTO_TEAM_COUNT,
           default: wanted === undefined,
         },
@@ -266,40 +274,40 @@ export function buildBalanceResultEmbed(
   rankDisplay: RankDisplay,
 ): EmbedBuilder {
   const { metrics, variety, priority } = result;
-  const mode = MODE_DISPLAY[choice.mode];
 
   const lines = [
-    `🧮 **${algorithmLabel(result.algorithm)}** · ${mode.emoji} ${mode.label}`,
-    `Score **${Math.round(metrics.score)}** · total spread **${Math.round(metrics.totalSpread)}** · roles **${Math.round(metrics.roleSpread)}** · stars **${Math.round(metrics.starSpread)}**`,
+    `🧮 **${t().algorithms[result.algorithm].label}** · ${MODE_EMOJI[choice.mode]} ${t().modes[choice.mode]}`,
+    t().result.metrics(
+      Math.round(metrics.score),
+      Math.round(metrics.totalSpread),
+      Math.round(metrics.roleSpread),
+      Math.round(metrics.starSpread),
+    ),
   ];
 
   if (variety) {
     lines.push(
-      `🎲 Picked 1 of **${variety.count}** distinct split${variety.count === 1 ? '' : 's'} within **${Math.round(variety.tolerance)}** of the best score (**${Math.round(variety.bestScore)}**)`,
+      `🎲 ${t().result.variety(variety.count, Math.round(variety.tolerance), Math.round(variety.bestScore))}`,
     );
     if (variety.count === 1 && choice.mode === 'varied') {
-      lines.push(
-        '*Only one split is that close. Try **Wide** for more variety.*',
-      );
+      lines.push(`*${t().result.tryWide}*`);
     }
   }
 
   if (choice.mode === 'best') {
-    lines.push('*Who sat out before was ignored.*');
+    lines.push(`*${t().result.priorityIgnored}*`);
   } else if (priority.total > 0) {
-    lines.push(
-      `⏫ **${priority.played}** of **${priority.total}** priority points play`,
-    );
+    lines.push(`⏫ ${t().result.priority(priority.played, priority.total)}`);
   }
 
-  const embed = baseEmbed().setTitle('⚖️ Balanced teams');
+  const embed = baseEmbed().setTitle(`⚖️ ${t().result.title}`);
 
   const benchFields = buildBenchFields(result);
-  const teamFields = buildTeamFields(result, rankDisplay);
 
   const hiddenNoteReserve = 100;
   let budget = EMBED_TOTAL_LIMIT - lines.join('\n').length - hiddenNoteReserve;
-  for (const field of benchFields) budget -= fieldLength(field);
+  budget -= fieldsLength(benchFields);
+  const teamFields = buildTeamFields(result, rankDisplay, budget);
 
   const shown: APIEmbedField[] = [];
   for (const field of teamFields) {
@@ -311,11 +319,16 @@ export function buildBalanceResultEmbed(
   }
 
   const hidden = teamFields.length - shown.length;
-  if (hidden > 0) lines.push(`⚠️ *${hidden} more team(s) do not fit here.*`);
+  if (hidden > 0) lines.push(`⚠️ *${t().result.hiddenTeams(hidden)}*`);
 
   return embed
     .setDescription(lines.join('\n'))
     .addFields(...shown, ...benchFields);
+}
+
+interface TeamsMessage {
+  embeds: EmbedBuilder[];
+  components: ActionRowBuilder<ButtonBuilder>[];
 }
 
 /**
@@ -325,18 +338,25 @@ export function buildBalanceResultEmbed(
 export function buildTeamsMessages(
   result: BalancedTeams,
   rankDisplay: RankDisplay,
-): {
-  embeds: EmbedBuilder[];
-  components: ActionRowBuilder<ButtonBuilder>[];
-}[] {
+): TeamsMessage[] {
+  return inPublicLocale(() => buildTeamsPages(result, rankDisplay));
+}
+
+function buildTeamsPages(
+  result: BalancedTeams,
+  rankDisplay: RankDisplay,
+): TeamsMessage[] {
   const titleReserve = 200;
   const pages: APIEmbedField[][] = [[]];
   let budget = EMBED_TOTAL_LIMIT - titleReserve;
 
-  for (const field of [
-    ...buildTeamFields(result, rankDisplay),
-    ...buildBenchFields(result),
-  ]) {
+  const benchFields = buildBenchFields(result);
+  const teamFields = buildTeamFields(
+    result,
+    rankDisplay,
+    budget - fieldsLength(benchFields),
+  );
+  for (const field of [...teamFields, ...benchFields]) {
     if (
       pages[pages.length - 1].length === EMBED_FIELD_COUNT_LIMIT ||
       fieldLength(field) > budget
@@ -353,30 +373,51 @@ export function buildTeamsMessages(
       baseEmbed()
         .setTitle(
           pages.length === 1
-            ? '⚔️ Teams for the game'
-            : `⚔️ Teams for the game · ${page + 1} of ${pages.length}`,
+            ? `⚔️ ${t().result.postedTitle}`
+            : `⚔️ ${t().result.postedTitlePage(page + 1, pages.length)}`,
         )
         .addFields(fields),
     ],
-    components: page === 0 ? [buildTeamsMapRow('Random map')] : [],
+    components: page === 0 ? [buildTeamsMapRow(t().buttons.randomMap)] : [],
   }));
 }
 
+/**
+ * Codes of custom emojis are long, so standard ones are used when the codes
+ * would cut a team or exceed `budget` characters.
+ */
 function buildTeamFields(
   { teams }: BalancedTeams,
   rankDisplay: RankDisplay,
+  budget: number,
+): APIEmbedField[] {
+  const fields = formatTeams(teams, rankDisplay, roleEmoji);
+  const fits =
+    fieldsLength(fields) <= budget &&
+    fields.every(({ value }) => value.length <= EMBED_FIELD_VALUE_LIMIT);
+  if (fits) return fields;
+
+  return formatTeams(teams, rankDisplay, (role) => ROLE_EMOJI[role]).map(
+    (field) => ({
+      ...field,
+      value: truncate(field.value, EMBED_FIELD_VALUE_LIMIT),
+    }),
+  );
+}
+
+function formatTeams(
+  teams: BalancedTeams['teams'],
+  rankDisplay: RankDisplay,
+  emojiOf: (role: Role) => string,
 ): APIEmbedField[] {
   return teams.map((team, index) => ({
-    name: `🏁 Team ${index + 1} · ${Math.round(team.totalRating)}`,
-    value: truncate(
-      team.slots
-        .map(
-          (slot) =>
-            `${ROLE_DISPLAY[slot.role].emoji} \`${formatRankCell(slot.rating, rankDisplay)}\` ${displayName(slot.player)}`,
-        )
-        .join('\n'),
-      EMBED_FIELD_VALUE_LIMIT,
-    ),
+    name: `🏁 ${t().result.team(index + 1, Math.round(team.totalRating))}`,
+    value: team.slots
+      .map(
+        (slot) =>
+          `${emojiOf(slot.role)} \`${formatRankCell(slot.rating, rankDisplay)}\` ${displayName(slot.player)}`,
+      )
+      .join('\n'),
     inline: true,
   }));
 }
@@ -385,7 +426,7 @@ function buildBenchFields({ bench }: BalancedTeams): APIEmbedField[] {
   if (bench.length === 0) return [];
   return [
     {
-      name: `🪑 Bench · ${bench.length}`,
+      name: `🪑 ${t().result.bench(bench.length)}`,
       value: truncate(
         bench.map((player) => displayName(player)).join(', '),
         EMBED_FIELD_VALUE_LIMIT,
@@ -398,6 +439,10 @@ function displayName(player: BalancerPlayerInput): string {
   return escapeMarkdown(truncate(player.username, MAX_RESULT_NAME_LENGTH));
 }
 
+function fieldsLength(fields: APIEmbedField[]): number {
+  return fields.reduce((sum, field) => sum + fieldLength(field), 0);
+}
+
 function fieldLength(field: APIEmbedField): number {
   return field.name.length + field.value.length;
 }
@@ -405,13 +450,15 @@ function fieldLength(field: APIEmbedField): number {
 /** The posted teams with a newly drawn map above them. */
 export function buildTeamsWithMap(teamsEmbeds: APIEmbed[], map: string) {
   const [first, ...rest] = teamsEmbeds;
-  return {
+  return inPublicLocale(() => ({
     embeds: [
-      EmbedBuilder.from(first).setDescription(`🗺️ Map: ${formatMap(map)}`),
+      EmbedBuilder.from(first).setDescription(
+        `🗺️ ${t().result.map(formatMap(map))}`,
+      ),
       ...rest,
     ],
-    components: [buildTeamsMapRow('Another map')],
-  };
+    components: [buildTeamsMapRow(t().buttons.anotherMap)],
+  }));
 }
 
 function buildTeamsMapRow(label: string): ActionRowBuilder<ButtonBuilder> {
@@ -426,14 +473,14 @@ function buildTeamsMapRow(label: string): ActionRowBuilder<ButtonBuilder> {
 
 /** Replaces the public teams of a game that was undone. */
 export function buildCancelledTeamsMessage() {
-  return {
+  return inPublicLocale(() => ({
     embeds: [
       baseEmbed()
-        .setTitle('❌ Teams cancelled')
-        .setDescription('A manager took these teams back. Wait for new ones.'),
+        .setTitle(`❌ ${t().result.cancelledTitle}`)
+        .setDescription(t().result.cancelled),
     ],
     components: [],
-  };
+  }));
 }
 
 /** Takes the mark of `buildConfirmedEmbed` off again. */
@@ -444,7 +491,7 @@ export function buildUnconfirmedEmbed(resultEmbed: APIEmbed): EmbedBuilder {
 /** Marks teams as played; the priorities have been updated by then. */
 export function buildConfirmedEmbed(resultEmbed: APIEmbed): EmbedBuilder {
   return EmbedBuilder.from(resultEmbed).setFooter({
-    text: '✅ Confirmed and posted: players on the bench play first next time',
+    text: `✅ ${t().result.confirmed}`,
   });
 }
 
@@ -459,29 +506,29 @@ export function buildBalanceResultRow(
 
   if (confirmed) {
     row.addComponents(
-      againButton.setLabel('Next game').setEmoji('⏭️'),
-      buildUndoButton(encodeChoice(choice), 'Undo confirm'),
+      againButton.setLabel(t().buttons.nextGame).setEmoji('⏭️'),
+      buildUndoButton(encodeChoice(choice), t().buttons.undoConfirm),
     );
   } else {
     row.addComponents(
       new ButtonBuilder()
         .setCustomId(`${CONFIRM_TEAMS_BUTTON_ID}:${encodeChoice(choice)}`)
-        .setLabel('Confirm teams')
+        .setLabel(t().buttons.confirmTeams)
         .setStyle(ButtonStyle.Success),
       isRandomChoice(choice)
-        ? againButton.setLabel('Re-roll').setEmoji('🎲')
-        : againButton.setLabel('Balance again').setEmoji('🔄'),
+        ? againButton.setLabel(t().buttons.reroll).setEmoji('🎲')
+        : againButton.setLabel(t().buttons.balanceAgain).setEmoji('🔄'),
     );
   }
 
   return row.addComponents(
     new ButtonBuilder()
       .setCustomId(`${BALANCE_BUTTON_ID}:open`)
-      .setLabel('Change algorithm')
+      .setLabel(t().buttons.changeAlgorithm)
       .setStyle(ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(`${BACK_BUTTON_ID}:main`)
-      .setLabel('Back')
+      .setLabel(t().buttons.back)
       .setStyle(ButtonStyle.Secondary),
   );
 }
@@ -507,18 +554,20 @@ function buildChooserNavRow({
     row.addComponents(
       new ButtonBuilder()
         .setCustomId(`${BALANCE_BUTTON_ID}:open`)
-        .setLabel('Refresh')
+        .setLabel(t().buttons.refresh)
         .setStyle(ButtonStyle.Success),
     );
   }
   if (canUndoGame) {
-    row.addComponents(buildUndoButton(UNDO_FROM_CHOOSER, 'Undo last game'));
+    row.addComponents(
+      buildUndoButton(UNDO_FROM_CHOOSER, t().buttons.undoLastGame),
+    );
   }
   return row.addComponents(
     buildCompositionButton('balance'),
     new ButtonBuilder()
       .setCustomId(`${BACK_BUTTON_ID}:main`)
-      .setLabel('Back')
+      .setLabel(t().buttons.back)
       .setStyle(ButtonStyle.Secondary),
   );
 }

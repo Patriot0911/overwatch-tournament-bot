@@ -115,20 +115,22 @@ export function createProblem(
 
   for (const role of ROLES) {
     if (!Number.isInteger(composition[role]) || composition[role] < 0) {
-      throw new InvalidBalancerInputError(
-        `Composition for ${role} must be a non-negative integer`,
-      );
+      throw new InvalidBalancerInputError({
+        code: 'invalid-composition',
+        role,
+      });
     }
     if (!Number.isFinite(roleWeights[role]) || roleWeights[role] <= 0) {
-      throw new InvalidBalancerInputError(
-        `Role weight for ${role} must be a positive number`,
-      );
+      throw new InvalidBalancerInputError({
+        code: 'invalid-role-weight',
+        role,
+      });
     }
   }
 
   const teamSize = ROLES.reduce((sum, role) => sum + composition[role], 0);
   if (teamSize < 1) {
-    throw new InvalidBalancerInputError('Team composition is empty');
+    throw new InvalidBalancerInputError({ code: 'empty-composition' });
   }
 
   const possibleTeams = findRoleLimit(players, composition)?.maxTeams ?? 0;
@@ -142,12 +144,15 @@ export function createProblem(
       ),
   );
   if (!Number.isInteger(teamCount) || teamCount < MIN_TEAM_COUNT) {
-    throw new InvalidBalancerInputError('teamCount must be an integer >= 2');
+    throw new InvalidBalancerInputError({ code: 'invalid-team-count' });
   }
   if (!enough) {
-    throw new InvalidBalancerInputError(
-      `Not enough players for ${teamCount} teams of ${teamSize}: need at least ${teamCount * teamSize}, got ${players.length}`,
-    );
+    throw new InvalidBalancerInputError({
+      code: 'not-enough-players',
+      teamCount,
+      teamSize,
+      playerCount: players.length,
+    });
   }
 
   const slots: Slot[] = [];

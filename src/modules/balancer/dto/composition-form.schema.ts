@@ -1,16 +1,25 @@
 import { z } from 'zod';
+import { t } from '../../../i18n';
 import { MAX_PLAYERS_PER_ROLE, MAX_TEAM_COUNT } from '../balancer.constants';
 import { MIN_TEAM_COUNT } from '../core/problem';
 
-const wholeNumber = (min: number, max: number) => {
-  const message = `must be a whole number from ${min} to ${max}`;
-  return z
+const wholeNumber = (min: number, max: number) =>
+  z
     .string()
     .trim()
-    .regex(/^\d+$/, message)
-    .transform(Number)
-    .pipe(z.number().min(min, message).max(max, message));
-};
+    .transform((text, ctx) => {
+      const value = Number(text);
+      if (!/^\d+$/.test(text) || value < min || value > max) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: t().validation.wholeNumber(min, max),
+          // Otherwise the check of the whole team would complain as well.
+          fatal: true,
+        });
+        return z.NEVER;
+      }
+      return value;
+    });
 
 const playersPerRole = wholeNumber(0, MAX_PLAYERS_PER_ROLE);
 
@@ -26,7 +35,10 @@ export const compositionFormSchema = z
       wholeNumber(MIN_TEAM_COUNT, MAX_TEAM_COUNT).optional(),
     ),
   })
-  .refine(({ tank, damage, support }) => tank + damage + support > 0, {
-    message: 'A team needs at least one player',
-  })
+  .refine(
+    ({ tank, damage, support }) => tank + damage + support > 0,
+    () => ({
+      message: t().validation.emptyTeam,
+    }),
+  )
   .transform(({ teamCount, ...composition }) => ({ composition, teamCount }));

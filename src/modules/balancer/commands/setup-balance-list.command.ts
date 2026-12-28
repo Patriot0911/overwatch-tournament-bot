@@ -8,6 +8,7 @@ import {
   type ChatInputCommandInteraction,
   type ModalSubmitInteraction,
 } from 'discord.js';
+import { t } from '../../../i18n';
 import { ButtonClick } from '../../discord/decorators/button.decorator';
 import { Command } from '../../discord/decorators/command.decorator';
 import { ModalSubmit } from '../../discord/decorators/modal.decorator';
@@ -15,7 +16,6 @@ import { BalanceListSessionStore } from '../balance-list-session.store';
 import {
   ADD_PLAYER_BUTTON_ID,
   ADD_PLAYER_MODAL_ID,
-  FORM_REJECTED_MESSAGE,
   PLAYER_FORM_FIELD_DAMAGE,
   PLAYER_FORM_FIELD_DISCORD_ID,
   PLAYER_FORM_FIELD_SUPPORT,
@@ -83,7 +83,7 @@ export class SetupBalanceListCommand {
   ): Promise<void> {
     const playersInput = new TextInputBuilder()
       .setCustomId(SETUP_BALANCE_LIST_MODAL_INPUT_ID)
-      .setLabel('Players JSON')
+      .setLabel(t().forms.playersJson)
       .setStyle(TextInputStyle.Paragraph)
       .setPlaceholder(
         '[{"discordId":"...","username":"...","tank":"Gold 3","support":"Emerald 5"}]',
@@ -92,7 +92,7 @@ export class SetupBalanceListCommand {
 
     const modal = new ModalBuilder()
       .setCustomId(`${SETUP_BALANCE_LIST_MODAL_ID}:submit`)
-      .setTitle('Setup balancer')
+      .setTitle(t().forms.setupTitle)
       .addComponents(
         new ActionRowBuilder<TextInputBuilder>().addComponents(playersInput),
       );
@@ -111,7 +111,7 @@ export class SetupBalanceListCommand {
       parsedJson = JSON.parse(raw);
     } catch {
       await interaction.reply({
-        content: 'Invalid JSON. Please check the format and try again.',
+        content: t().validation.invalidJson,
         ephemeral: true,
       });
       return;
@@ -121,7 +121,7 @@ export class SetupBalanceListCommand {
     if (!result.success) {
       await this.issueReport.reply(
         interaction,
-        'Invalid players data:',
+        t().validation.invalidPlayers,
         result.error,
       );
       return;
@@ -136,23 +136,31 @@ export class SetupBalanceListCommand {
 
     const modal = new ModalBuilder()
       .setCustomId(`${ADD_PLAYER_MODAL_ID}:add`)
-      .setTitle('Add player')
+      .setTitle(t().forms.addPlayerTitle)
       .addComponents(
         buildTextInputRow(
           PLAYER_FORM_FIELD_DISCORD_ID,
-          'Discord ID',
+          t().forms.discordId,
           undefined,
           true,
         ),
         buildTextInputRow(
           PLAYER_FORM_FIELD_USERNAME,
-          'Username',
+          t().forms.username,
           undefined,
           true,
         ),
-        buildRankInputRow(PLAYER_FORM_FIELD_TANK, 'Tank', undefined),
-        buildRankInputRow(PLAYER_FORM_FIELD_DAMAGE, 'Damage', undefined),
-        buildRankInputRow(PLAYER_FORM_FIELD_SUPPORT, 'Support', undefined),
+        buildRankInputRow(PLAYER_FORM_FIELD_TANK, t().roles.tank, undefined),
+        buildRankInputRow(
+          PLAYER_FORM_FIELD_DAMAGE,
+          t().roles.damage,
+          undefined,
+        ),
+        buildRankInputRow(
+          PLAYER_FORM_FIELD_SUPPORT,
+          t().roles.support,
+          undefined,
+        ),
       );
 
     await interaction.showModal(modal);
@@ -190,7 +198,7 @@ export class SetupBalanceListCommand {
     if (!result.success) {
       await this.issueReport.reply(
         interaction,
-        FORM_REJECTED_MESSAGE,
+        t().validation.formRejected,
         result.error,
       );
       return;
@@ -198,7 +206,7 @@ export class SetupBalanceListCommand {
 
     if (current.some((player) => player.discordId === result.data.discordId)) {
       await interaction.reply({
-        content: `Player ${result.data.discordId} is already in the list. Use "Edit List" to change their ranks.`,
+        content: t().common.alreadyInList(result.data.discordId),
         ephemeral: true,
       });
       return;

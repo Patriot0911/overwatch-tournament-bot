@@ -1,7 +1,11 @@
 import { z } from 'zod';
+import { LOCALES } from '../i18n';
 
 export const configSchema = z.object({
   NODE_ENV: z.enum(['development', 'production']).default('development'),
+
+  /** Language of public messages; private ones follow the user's client. */
+  BOT_LOCALE: z.enum(LOCALES).default('uk'),
 
   // Discord
   DISCORD_TOKEN: z.string(),

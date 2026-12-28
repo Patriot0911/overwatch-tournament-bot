@@ -1,14 +1,12 @@
 import { MessageFlags, type Interaction } from 'discord.js';
-
-const ERROR_MESSAGE =
-  'Something went wrong, the action may not have been completed. Please try again.';
+import { t } from '../../i18n';
 
 /** Tells the user about an unexpected handler error. */
 export async function replyWithError(interaction: Interaction): Promise<void> {
   if (!interaction.isRepliable()) return;
 
   const message = {
-    content: ERROR_MESSAGE,
+    content: t().common.unexpectedError,
     flags: MessageFlags.Ephemeral,
   } as const;
   if (interaction.replied || interaction.deferred) {

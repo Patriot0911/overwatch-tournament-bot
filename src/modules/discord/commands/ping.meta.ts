@@ -1,8 +1,10 @@
 import { SlashCommandBuilder } from 'discord.js';
+import { en, uk } from '../../../i18n';
 
 export default function pingMeta() {
   return new SlashCommandBuilder()
     .setName('ping')
-    .setDescription('Check whether the bot is alive and see its latency')
+    .setDescription(en.commands.ping)
+    .setDescriptionLocalizations({ uk: uk.commands.ping })
     .toJSON();
 }

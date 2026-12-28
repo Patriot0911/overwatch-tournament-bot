@@ -39,13 +39,11 @@ const DEFAULT_SEED = 1;
 export class BalancerService {
   listAlgorithms(): {
     name: AlgorithmName;
-    description: string;
     supportsVariety: boolean;
     isRandomized: boolean;
   }[] {
     return ALGORITHM_NAMES.map((name) => ({
       name,
-      description: ALGORITHMS[name].description,
       supportsVariety: ALGORITHMS[name].findVariants !== undefined,
       isRandomized: ALGORITHMS[name].isRandomized ?? false,
     }));
@@ -91,9 +89,10 @@ export class BalancerService {
     const problem = this.createProblem(players, options);
 
     if (!algorithm.supports(problem)) {
-      throw new InvalidBalancerInputError(
-        `Algorithm "${name}" cannot handle a pool of this size`,
-      );
+      throw new InvalidBalancerInputError({
+        code: 'unsupported-pool',
+        algorithm: name,
+      });
     }
 
     if (!options.variety) {
@@ -123,9 +122,10 @@ export class BalancerService {
   ): BalancedTeams {
     const algorithm = ALGORITHMS[name];
     if (!algorithm.findVariants) {
-      throw new InvalidBalancerInputError(
-        `Algorithm "${name}" cannot produce varied results`,
-      );
+      throw new InvalidBalancerInputError({
+        code: 'no-variety',
+        algorithm: name,
+      });
     }
 
     const tolerance =

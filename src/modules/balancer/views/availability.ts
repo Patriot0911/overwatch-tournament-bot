@@ -1,14 +1,12 @@
 import { escapeMarkdown } from 'discord.js';
-import {
-  ROLE_DISPLAY,
-  ROLES,
-  type RoleComposition,
-} from '../balancer.constants';
+import { t } from '../../../i18n';
+import { ROLES, type RoleComposition } from '../balancer.constants';
 import type { PoolAnalysis } from '../core/pool-analysis';
 import { MIN_TEAM_COUNT } from '../core/problem';
 import type { BalancerPlayerInput } from '../dto/balancer-input.schema';
 import type { AnalysisState } from '../interfaces/analysis-state.interface';
 import type { SessionSettings } from '../session-settings';
+import { roleEmoji } from './role-emoji';
 import { truncate } from './text';
 
 const MAX_PRIORITY_NAMES = 10;
@@ -28,10 +26,10 @@ export function formatAvailability(
   settings: SessionSettings,
 ): string[] {
   if (state.status === 'pending') {
-    return ['⏳ *Checking which teams are possible…*'];
+    return [`⏳ *${t().availability.pending}*`];
   }
   if (state.status === 'failed') {
-    return ['⚠️ *Could not check which teams are possible.*'];
+    return [`⚠️ *${t().availability.failed}*`];
   }
 
   const { analysis } = state;
@@ -39,7 +37,7 @@ export function formatAvailability(
   const { maxTeams, playerCount } = analysis;
   if (maxTeams < MIN_TEAM_COUNT) {
     return [
-      `⚠️ Not enough players for ${MIN_TEAM_COUNT} teams`,
+      `⚠️ ${t().availability.notEnough(MIN_TEAM_COUNT)}`,
       ...formatLimit(analysis, composition, MIN_TEAM_COUNT),
     ];
   }
@@ -48,12 +46,12 @@ export function formatAvailability(
   const teamSize = sizeOf(composition);
   const benched = playerCount - teams * teamSize;
   const lines = [
-    `✅ **${teams}** ${teams < maxTeams ? `of **${maxTeams}** ` : ''}possible teams` +
-      (benched > 0 ? ` · 🪑 **${benched}** on the bench` : ''),
+    `✅ ${t().availability.possible(teams, maxTeams)}` +
+      (benched > 0 ? ` · 🪑 ${t().availability.bench(benched)}` : ''),
   ];
 
   if (wanted !== undefined && wanted > maxTeams) {
-    lines.push(`⚠️ **${wanted}** teams wanted, only **${maxTeams}** possible`);
+    lines.push(`⚠️ ${t().availability.tooManyWanted(wanted, maxTeams)}`);
   }
   // Worth explaining only when the roles, not the head count, are the limit.
   if (teams === maxTeams && playerCount >= (maxTeams + 1) * teamSize) {
@@ -79,7 +77,7 @@ export function formatPriorities(
         `${escapeMarkdown(truncate(username, MAX_PRIORITY_NAME_LENGTH))} **+${priorities[discordId]}**`,
     );
   const hidden = waiting.length - names.length;
-  return `⏫ Play first: ${names.join(', ')}${hidden > 0 ? ` and ${hidden} more` : ''}`;
+  return `⏫ ${t().availability.playFirst(names.join(', '), hidden)}`;
 }
 
 function formatLimit(
@@ -91,12 +89,17 @@ function formatLimit(
 
   const { roles, perTeam, available } = limit;
   const usedRoles = ROLES.filter((role) => composition[role] > 0);
-  const who =
-    roles.length === usedRoles.length && roles.length > 1
-      ? 'players'
-      : `${roles.map((role) => `${ROLE_DISPLAY[role].emoji} ${ROLE_DISPLAY[role].label}`).join(' + ')} players`;
+  const isAnyRole = roles.length === usedRoles.length && roles.length > 1;
+  const roleNames = roles
+    .map((role) => `${roleEmoji(role)} ${t().roles[role]}`)
+    .join(' + ');
   return [
-    `${teams} teams need **${perTeam * teams}** ${who}, there are **${available}**`,
+    t().availability.limit(
+      teams,
+      perTeam * teams,
+      available,
+      isAnyRole ? undefined : roleNames,
+    ),
   ];
 }
 
