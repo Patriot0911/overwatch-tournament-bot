@@ -99,6 +99,15 @@ export class BalanceListSessionStore {
     return players;
   }
 
+  getPlayer(
+    messageId: string,
+    discordId: string,
+  ): BalancerPlayerInput | undefined {
+    return this.get(messageId)?.find(
+      (player) => player.discordId === discordId,
+    );
+  }
+
   addPlayer(
     messageId: string,
     player: BalancerPlayerInput,
@@ -110,13 +119,14 @@ export class BalanceListSessionStore {
     return players;
   }
 
+  /** Replaces the player with the same Discord id, keeping their position. */
   updatePlayer(
     messageId: string,
-    index: number,
     player: BalancerPlayerInput,
   ): BalancerPlayerInput[] | undefined {
     const players = this.get(messageId);
-    if (!players?.[index]) return undefined;
+    const index = this.indexOf(players, player.discordId);
+    if (!players || index === -1) return undefined;
 
     players[index] = player;
     return players;
@@ -124,12 +134,20 @@ export class BalanceListSessionStore {
 
   removePlayer(
     messageId: string,
-    index: number,
+    discordId: string,
   ): BalancerPlayerInput[] | undefined {
     const players = this.get(messageId);
-    if (!players?.[index]) return undefined;
+    const index = this.indexOf(players, discordId);
+    if (!players || index === -1) return undefined;
 
     players.splice(index, 1);
     return players;
+  }
+
+  private indexOf(
+    players: BalancerPlayerInput[] | undefined,
+    discordId: string,
+  ): number {
+    return players?.findIndex((player) => player.discordId === discordId) ?? -1;
   }
 }

@@ -101,3 +101,9 @@ export function parseRankValue(value: number | string): number | null {
 
   return parseRankName(trimmed);
 }
+
+/** Text for an editable field: unlike formatRankValue, parses back to `value`. */
+export function formatRankInput(value: number): string {
+  const rankName = formatRankValue(value);
+  return parseRankName(rankName) === value ? rankName : String(value);
+}

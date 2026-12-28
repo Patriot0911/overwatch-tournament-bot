@@ -29,7 +29,8 @@ import {
   ROLES,
 } from '../balancer.constants';
 import type { BalancerPlayerInput } from '../dto/balancer-input.schema';
-import { formatRankValue } from '../rank-parser';
+import { encodePlayerRef } from '../player-ref';
+import { formatRankInput, formatRankValue } from '../rank-parser';
 
 export function buildListEmbed(
   players: BalancerPlayerInput[],
@@ -103,10 +104,10 @@ export function buildEditListComponents(
         .setCustomId(`${EDIT_LIST_SELECT_ID}:${page}`)
         .setPlaceholder('Select a player to edit or remove')
         .addOptions(
-          pagePlayers.map((player, i) => ({
+          pagePlayers.map((player) => ({
             label: player.username,
             description: player.discordId,
-            value: `${start + i}`,
+            value: player.discordId,
           })),
         ),
     );
@@ -132,15 +133,17 @@ export function buildEditListComponents(
 }
 
 export function buildPlayerActionsRow(
-  index: number,
+  player: BalancerPlayerInput,
 ): ActionRowBuilder<ButtonBuilder> {
+  const playerRef = encodePlayerRef(player.discordId);
+
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setCustomId(`${EDIT_PLAYER_BUTTON_ID}:${index}`)
+      .setCustomId(`${EDIT_PLAYER_BUTTON_ID}:${playerRef}`)
       .setLabel('Edit ranks')
       .setStyle(ButtonStyle.Primary),
     new ButtonBuilder()
-      .setCustomId(`${REMOVE_PLAYER_BUTTON_ID}:${index}`)
+      .setCustomId(`${REMOVE_PLAYER_BUTTON_ID}:${playerRef}`)
       .setLabel('Remove player')
       .setStyle(ButtonStyle.Danger),
     new ButtonBuilder()
@@ -187,7 +190,7 @@ export function buildRankInputRow(
   return buildTextInputRow(
     customId,
     label,
-    value !== undefined ? formatRankValue(value) : undefined,
+    value !== undefined ? formatRankInput(value) : undefined,
     false,
   );
 }

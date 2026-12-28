@@ -31,4 +31,4 @@ The step between divisions grows with the tier, so gaps at the top weigh more.
 
 A number between two ranks is shown as the higher one (3100 → Emerald 3). Anything above 9000 is Champion.
 
-Forms are prefilled with the rank name, so saving a form unchanged rounds a custom number to that rank (3100 becomes 3250).
+Forms are prefilled with the rank name when the rating is exactly that rank, otherwise with the number. Saving a form unchanged never changes a rating.

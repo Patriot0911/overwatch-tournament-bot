@@ -3,6 +3,8 @@
 Handlers are in `src/modules/balancer/commands/`, views in `src/modules/balancer/views/`.
 All prefixes start with `balancer:` and are defined in `balancer.constants.ts`.
 
+`discordId` arguments are encoded and parsed by `src/modules/balancer/player-ref.ts`.
+
 ## Slash commands
 
 | Command | Handler |
@@ -26,9 +28,9 @@ View: `balance-list.view.ts`.
 | --- | --- | --- |
 | `add-player-button`, `add-player-modal` | button, modal | `setup-balance-list.command.ts` |
 | `edit-list-button`, `edit-list-page` (page) | button | `edit-balance-list.command.ts` |
-| `edit-list-select` (page; value = list index) | select | `edit-balance-list.command.ts` |
-| `edit-player-button`, `remove-player-button` (list index) | button | `edit-balance-list.command.ts` |
-| `edit-player-modal` (list index) | modal | `edit-balance-list.command.ts` |
+| `edit-list-select` (page; value = `discordId`) | select | `edit-balance-list.command.ts` |
+| `edit-player-button`, `remove-player-button` (encoded `discordId`) | button | `edit-balance-list.command.ts` |
+| `edit-player-modal` (encoded `discordId`) | modal | `edit-balance-list.command.ts` |
 | `back-button` | button | `edit-balance-list.command.ts` |
 | `balance-button`, `balance-select` | button, select | `balance-manager.command.ts` |
 | `reroll-button` (`algorithm[.mode]`) | button | `balance-manager.command.ts` |

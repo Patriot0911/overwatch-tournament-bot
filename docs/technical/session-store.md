@@ -14,8 +14,8 @@ The session id **is** the public message id. Every method taking `messageId` als
 
 ## Behaviour to know
 
-- `get` returns the live array; `addPlayer`, `updatePlayer` and `removePlayer` mutate it. Players are addressed by array index.
-- Methods return `undefined` or `false` when the session or index is missing.
+- `get` returns the live array; `addPlayer`, `updatePlayer` and `removePlayer` mutate it. Players are addressed by `discordId`, never by position: open panels outlive list changes.
+- Methods return `undefined` or `false` when the session or player is missing.
 - `moveSession` re-keys a session and its panel links (used by Respawn).
 - `remove` deletes the session, owner and links. This is the only cleanup: there is no TTL.
 - The store does not check for duplicate ids; callers do.

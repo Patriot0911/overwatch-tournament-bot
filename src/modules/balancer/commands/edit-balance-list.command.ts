@@ -27,6 +27,7 @@ import {
   formatZodIssues,
 } from '../dto/balancer-input.schema';
 import { refreshPublicList } from '../balance-list.publisher';
+import { encodePlayerRef, parsePlayerRef } from '../player-ref';
 import {
   buildEditListComponents,
   buildListEmbed,
@@ -76,8 +77,10 @@ export class EditBalanceListCommand {
   ): Promise<void> {
     if (!interaction.isStringSelectMenu()) return;
 
-    const index = Number(interaction.values[0]);
-    const player = this.sessionStore.get(interaction.message.id)?.[index];
+    const player = this.sessionStore.getPlayer(
+      interaction.message.id,
+      interaction.values[0],
+    );
     if (!player) {
       await interaction.reply({
         content: 'Player not found, the list may have changed.',
@@ -88,14 +91,16 @@ export class EditBalanceListCommand {
 
     await interaction.update({
       embeds: [buildPlayerSummaryEmbed(player)],
-      components: [buildPlayerActionsRow(index)],
+      components: [buildPlayerActionsRow(player)],
     });
   }
 
   @ButtonClick(EDIT_PLAYER_BUTTON_ID)
   async handleEditPlayerButton(interaction: ButtonInteraction): Promise<void> {
-    const index = Number(interaction.customId.split(':').pop());
-    const player = this.sessionStore.get(interaction.message.id)?.[index];
+    const player = this.sessionStore.getPlayer(
+      interaction.message.id,
+      parsePlayerRef(interaction.customId),
+    );
     if (!player) {
       await interaction.reply({
         content: 'Player not found, the list may have changed.',
@@ -105,7 +110,9 @@ export class EditBalanceListCommand {
     }
 
     const modal = new ModalBuilder()
-      .setCustomId(`${EDIT_PLAYER_MODAL_ID}:${index}`)
+      .setCustomId(
+        `${EDIT_PLAYER_MODAL_ID}:${encodePlayerRef(player.discordId)}`,
+      )
       .setTitle(`Edit ranks: ${player.username}`)
       .addComponents(
         buildRankInputRow(PLAYER_FORM_FIELD_TANK, 'Tank', player.tank),
@@ -123,8 +130,10 @@ export class EditBalanceListCommand {
     if (!interaction.isFromMessage()) return;
 
     const sessionId = interaction.message.id;
-    const index = Number(interaction.customId.split(':').pop());
-    const current = this.sessionStore.get(sessionId)?.[index];
+    const current = this.sessionStore.getPlayer(
+      sessionId,
+      parsePlayerRef(interaction.customId),
+    );
     if (!current) {
       await interaction.reply({
         content: 'Player not found, the list may have changed.',
@@ -155,11 +164,7 @@ export class EditBalanceListCommand {
       return;
     }
 
-    const players = this.sessionStore.updatePlayer(
-      sessionId,
-      index,
-      result.data,
-    );
+    const players = this.sessionStore.updatePlayer(sessionId, result.data);
     if (!players) {
       await interaction.reply({
         content: 'Player not found, the list may have changed.',
@@ -183,10 +188,9 @@ export class EditBalanceListCommand {
   async handleRemovePlayerButton(
     interaction: ButtonInteraction,
   ): Promise<void> {
-    const index = Number(interaction.customId.split(':').pop());
     const players = this.sessionStore.removePlayer(
       interaction.message.id,
-      index,
+      parsePlayerRef(interaction.customId),
     );
     if (!players) {
       await interaction.reply({

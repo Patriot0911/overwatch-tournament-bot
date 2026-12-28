@@ -46,8 +46,9 @@ export class PublicBalancerCommand {
       return;
     }
 
-    const existing = players.find(
-      (player) => player.discordId === interaction.user.id,
+    const existing = this.sessionStore.getPlayer(
+      interaction.message.id,
+      interaction.user.id,
     );
 
     const modal = new ModalBuilder()
@@ -103,13 +104,9 @@ export class PublicBalancerCommand {
       return;
     }
 
-    const index = current.findIndex(
-      (player) => player.discordId === result.data.discordId,
-    );
     const players =
-      index === -1
-        ? this.sessionStore.addPlayer(sessionId, result.data)
-        : this.sessionStore.updatePlayer(sessionId, index, result.data);
+      this.sessionStore.updatePlayer(sessionId, result.data) ??
+      this.sessionStore.addPlayer(sessionId, result.data);
 
     await interaction.update({
       embeds: [buildListEmbed(players ?? current)],
@@ -129,10 +126,11 @@ export class PublicBalancerCommand {
       return;
     }
 
-    const index = current.findIndex(
-      (player) => player.discordId === interaction.user.id,
+    const players = this.sessionStore.removePlayer(
+      sessionId,
+      interaction.user.id,
     );
-    if (index === -1) {
+    if (!players) {
       await interaction.reply({
         content: 'You are not in the list.',
         ephemeral: true,
@@ -140,10 +138,8 @@ export class PublicBalancerCommand {
       return;
     }
 
-    const players = this.sessionStore.removePlayer(sessionId, index);
-
     await interaction.update({
-      embeds: [buildListEmbed(players ?? current)],
+      embeds: [buildListEmbed(players)],
       components: [buildPublicButtonsRow()],
     });
   }

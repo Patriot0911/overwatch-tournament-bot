@@ -17,8 +17,6 @@ Priority: **P1** broken or wrong result, **P2** blocks growth (persistence, tour
 
 | Id | P | Issue | Evidence | Fix |
 | --- | --- | --- | --- | --- |
-| S1 | 1 | Players are addressed by list index in custom ids. If the list changes while a panel is open, Edit / Remove hits another player | Confirmed on the store | Address by `discordId` |
-| S2 | 1 | Saving a prefilled rank form unchanged alters custom ratings (3100 → 3250, 9500 → 9450) | Confirmed | Prefill the number when it is not an exact rank |
 | S3 | 2 | Sessions live only in memory: a restart loses every list; abandoned ones are never freed | Read | Persist sessions; add a lifetime |
 | S4 | 2 | The session id is the Discord message id; no guild or channel stored. Respawn has to re-key everything, and tournaments cannot refer to a list | Read | Own id; message, channel and guild as fields |
 | S5 | 2 | Results are not stored or modelled as an entity, so they cannot be published, replayed or used in a bracket | Read | Store results |
@@ -28,7 +26,7 @@ Priority: **P1** broken or wrong result, **P2** blocks growth (persistence, tour
 | Id | P | Issue | Evidence | Fix |
 | --- | --- | --- | --- | --- |
 | I1 | 1 | Manager actions do not re-check rights: a former owner's open panel keeps working, although the UI says access is lost | Read | One guard for all manager handlers |
-| I2 | 1 | Usernames from Add Player / JSON have no maximum length; over 33 characters the Edit ranks modal throws, over 100 the select menu is invalid | Confirmed for the modal | Limit in the schema, truncate in views |
+| I2 | 1 | Usernames from Add Player / JSON have no maximum length; over 33 characters the Edit ranks modal throws, over 100 the select menu is invalid. `discordId` is unlimited too: over about 70 characters it does not fit a custom id | Confirmed for the modal | Limit in the schema, truncate in views |
 | I3 | 1 | Unhandled errors only reach the log; the user sees Discord's generic failure. Long validation errors do this too (30 bad players → 2828 characters, limit 2000) | Length confirmed | Central error reply; truncate |
 | I4 | 2 | Copy JSON exports lists of any size as a file, but import only accepts a modal field of 4000 characters (about 39 players with three roles) | Size confirmed | Accept a file attachment |
 | I5 | 2 | Expired sessions are handled inconsistently: Edit List says "The list is empty", Back shows an empty list, and paging builds a select with no options, which Discord rejects | Empty select confirmed | Resolve the session in the same guard as I1 |
@@ -57,7 +55,7 @@ Priority: **P1** broken or wrong result, **P2** blocks growth (persistence, tour
 | O6 | 3 | Names: `commands/` mostly holds button and modal handlers; Add Player sits in the setup command | Rename, group by feature |
 | O8 | 3 | TypeScript strictness is partly off (`noImplicitAny`, `strictBindCallApply`); lint fails with 67 formatting errors, mostly `discord.explorer.ts` | Format; enable `strict` |
 | O9 | 3 | `@Autocomplete` and `compareAlgorithms` are not used by the bot; `seed.ts` is empty | Remove or put to use |
-| O10 | 2 | Tests cover only the engine; none for handlers, session store or explorer | Add with O2 |
+| O10 | 2 | Outside the engine only player editing is tested; other handlers and the explorer are not | Add with O2 |
 
 ## Keep as is
 
