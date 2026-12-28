@@ -10,8 +10,11 @@ This describes the files as written. Several parts do not work; see [../audit/te
 
 | File | Purpose |
 | --- | --- |
-| `Dockerfile` | Bot: multi-stage Node 20, runs `node dist/main` |
-| `Dockerfile.migrate` | One-shot migrations and seed through ts-node |
+| `Dockerfile` | Bot: multi-stage Node 24, production dependencies only, non-root, `tini` as PID 1, runs `node dist/main` |
+| `Dockerfile.migrate` | Node 20, one-shot migrations and seed through ts-node |
+
+`.dockerignore` is an allowlist: a new file or folder needed by a build must be added there.
+`tsconfig.build.json` must exclude every TypeScript folder outside `src/`, otherwise the output moves from `dist/main.js` to `dist/src/main.js`.
 
 ## `docker-compose.yml`
 

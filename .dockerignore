@@ -1,0 +1,11 @@
+# Only what the images need: everything is excluded, then allowed back.
+*
+!package.json
+!package-lock.json
+!nest-cli.json
+!tsconfig.json
+!tsconfig.build.json
+!src
+!scripts
+**/.DS_Store
+**/.env*

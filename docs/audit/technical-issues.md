@@ -8,12 +8,10 @@ Priority: **P1** broken or wrong result, **P2** blocks growth (persistence, tour
 
 | Id | P | Issue | Evidence | Fix |
 | --- | --- | --- | --- | --- |
-| D1 | 1 | The bot image cannot start: the build emits `dist/src/main.js` because `scripts/` is compiled too, but `Dockerfile` and `start:prod` run `dist/main` | Confirmed: "Cannot find module" | Exclude `scripts` in `tsconfig.build.json` |
 | D2 | 1 | The workflow directory is named `.github/workflows ` with a trailing space, so GitHub does not see the workflow | Confirmed name | Rename |
 | D3 | 1 | `docker-compose.yml` has `build:` and no `image:`, so `docker compose pull` never fetches the images CI pushes | Read; the server may have its own compose file | Add `image:` |
 | D4 | 2 | No lint, test or build check before deploy; only `latest` tags, so no rollback | Read | CI job, tag by commit SHA |
-| D5 | 2 | No `.dockerignore`: `COPY . .` puts host `node_modules` over the installed ones and copies `.env` into the builder stage | Read | Add the file |
-| D6 | 3 | `npm install` instead of `npm ci`; Node 20 is end-of-life, and `npm test` needs 21+; no `engines` | Read | `npm ci`, one current LTS everywhere |
+| D6 | 3 | `Dockerfile.migrate` still uses `npm install` and Node 20 (end-of-life), while the bot image uses Node 24; no `engines` in `package.json` | Read | `npm ci`, Node 24, `engines` |
 
 ## State and data
 
